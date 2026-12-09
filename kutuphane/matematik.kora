@@ -1,0 +1,43 @@
+// Kora Standart Kütüphanesi — Matematik modülü
+
+işlev mutlak(x: tam) -> tam {
+    eğer x < 0 {
+        döndür -x
+    }
+    döndür x
+}
+
+işlev en_buyuk(a: tam, b: tam) -> tam {
+    eğer a > b {
+        döndür a
+    }
+    döndür b
+}
+
+işlev en_kucuk(a: tam, b: tam) -> tam {
+    eğer a < b {
+        döndür a
+    }
+    döndür b
+}
+
+işlev us(taban: tam, kuvvet: tam) -> tam {
+    değişken sonuc = 1
+    değişken i = 0
+    iken i < kuvvet {
+        sonuc = sonuc * taban
+        i = i + 1
+    }
+    döndür sonuc
+}
+
+işlev ebob(a: tam, b: tam) -> tam {
+    değişken x = mutlak(a)
+    değişken y = mutlak(b)
+    iken y != 0 {
+        değişken gecici = x % y
+        x = y
+        y = gecici
+    }
+    döndür x
+}

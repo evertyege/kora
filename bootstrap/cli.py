@@ -10,7 +10,31 @@ from pathlib import Path
 
 from .codegen_c import CodeGenError, generate_c
 from .lexer import LexerError, tokenize
-from .parser import ParseError, parse_tokens
+from .parser import ParseError, Program, parse_tokens
+
+
+def load_program_with_imports(entry_path: Path) -> Program:
+    """Parse entry_path and recursively merge all imported .kora modules."""
+    visited = set()
+    all_structs = []
+    all_functions = []
+
+    def _visit(path: Path) -> None:
+        resolved = path.resolve()
+        if resolved in visited:
+            return
+        visited.add(resolved)
+        if not resolved.exists():
+            raise RuntimeError(f"İçe aktarılan dosya bulunamadı: '{path}'")
+        source = resolved.read_text(encoding="utf-8")
+        prog = parse_tokens(tokenize(source))
+        for imp in prog.imports:
+            _visit(resolved.parent / imp)
+        all_structs.extend(prog.structs)
+        all_functions.extend(prog.functions)
+
+    _visit(entry_path)
+    return Program([], all_structs, all_functions)
 
 
 def compile_source_to_c(source: str) -> str:
@@ -27,9 +51,9 @@ def find_c_compiler() -> str:
     raise RuntimeError("C derleyicisi bulunamadı (gcc, clang veya cc PATH içinde olmalı).")
 
 
-def build_executable(kip_path: Path, output_path: Path, emit_c_only: bool = False) -> Path:
-    source = kip_path.read_text(encoding="utf-8")
-    c_code = compile_source_to_c(source)
+def build_executable(kora_path: Path, output_path: Path, emit_c_only: bool = False) -> Path:
+    program = load_program_with_imports(kora_path)
+    c_code = generate_c(program)
 
     if emit_c_only:
         output_path.write_text(c_code, encoding="utf-8")
@@ -37,7 +61,7 @@ def build_executable(kip_path: Path, output_path: Path, emit_c_only: bool = Fals
 
     cc = find_c_compiler()
     with tempfile.TemporaryDirectory() as tmpdir:
-        c_file = Path(tmpdir) / f"{kip_path.stem}.c"
+        c_file = Path(tmpdir) / f"{kora_path.stem}.c"
         c_file.write_text(c_code, encoding="utf-8")
         cmd = [cc, "-std=c99", "-O2", str(c_file), "-o", str(output_path)]
         res = subprocess.run(cmd, capture_output=True, text=True)
@@ -48,20 +72,20 @@ def build_executable(kip_path: Path, output_path: Path, emit_c_only: bool = Fals
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        prog="kip",
-        description="Kip Türkçe Programlama Dili — Aşama 0 Bootstrap Derleyici",
+        prog="kora",
+        description="Kora Türkçe Programlama Dili — Aşama 0 Bootstrap Derleyici",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_c = sub.add_parser("c-uret", help="Kip dosyasından C99 kaynak kodu üret")
+    p_c = sub.add_parser("c-uret", help="Kora dosyasından C99 kaynak kodu üret")
     p_c.add_argument("dosya", type=Path)
     p_c.add_argument("-o", "--cikti", type=Path, default=None)
 
-    p_build = sub.add_parser("derle", help="Kip dosyasını çalıştırılabilir ikiliye derle")
+    p_build = sub.add_parser("derle", help="Kora dosyasını çalıştırılabilir ikiliye derle")
     p_build.add_argument("dosya", type=Path)
     p_build.add_argument("-o", "--cikti", type=Path, default=None)
 
-    p_run = sub.add_parser("calistir", help="Kip dosyasını derle ve hemen çalıştır")
+    p_run = sub.add_parser("calistir", help="Kora dosyasını derle ve hemen çalıştır")
     p_run.add_argument("dosya", type=Path)
 
     args = parser.parse_args(argv)

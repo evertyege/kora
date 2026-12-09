@@ -1,0 +1,30 @@
+// Kora Standart Kütüphanesi — Metin modülü
+
+işlev icerir_mi(kaynak: metin, aranan: metin) -> mantık {
+    değişken n = uzunluk(kaynak)
+    değişken m = uzunluk(aranan)
+    eğer m == 0 {
+        döndür doğru
+    }
+    eğer m > n {
+        döndür yanlış
+    }
+    değişken i = 0
+    iken i <= (n - m) {
+        eğer alt_metin(kaynak, i, i + m) == aranan {
+            döndür doğru
+        }
+        i = i + 1
+    }
+    döndür yanlış
+}
+
+işlev tekrarla(s: metin, adet: tam) -> metin {
+    değişken out = ""
+    değişken i = 0
+    iken i < adet {
+        out = out + s
+        i = i + 1
+    }
+    döndür out
+}

@@ -1,29 +1,37 @@
-# Kip
+# Kora
 
-![ci](https://github.com/evertyege/kip/actions/workflows/ci.yml/badge.svg)
+![ci](https://github.com/evertyege/kora/actions/workflows/ci.yml/badge.svg)
 ![license](https://img.shields.io/badge/license-MIT-blue)
+![release](https://img.shields.io/github/v/release/evertyege/kora?style=flat-square)
 
-**Kip**, C99 hedefleyen, **kendi kendini derleyebilen (self-hosting)** bir Türkçe programlama dili projesidir.  
-**Kip** is a Turkish programming language targeting C99, designed to bootstrap into a self-hosting compiler.
+**Kora**, C99 hedefleyen, modüler, hata konumu raporlayan ve **kendi kendini derleyebilen (self-hosting)** Türkçe programlama dilidir.  
+**Kora** is a self-hosting Turkish programming language targeting C99 with module imports (`içe_aktar`), UTF-8 identifiers, and line/column diagnostics.
+
+---
+
+## Self-Hosting Mimarisi / Bootstrapping Architecture
+
+```mermaid
+flowchart LR
+    S0["Stage 0 (Python Bootstrap)"] -->|"derler / compiles"| K1["kora1 (Native Binary)"]
+    SRC["derleyici/kora_derleyici.kora"] --> K1
+    K1 -->|"derler / compiles"| C2["kora2.c"] -->|"gcc -std=c99 -O2"| K2["kora2 (Native Binary)"]
+    K2 -->|"derler / compiles"| C3["kora3.c"]
+    C2 ---|"SHA-256 Fixpoint =="| C3
+```
 
 ---
 
 ## Örnek / Example
 
 ```text
-işlev fib(n: tam) -> tam {
-    eğer n <= 1 {
-        döndür n
-    }
-    döndür fib(n - 1) + fib(n - 2)
-}
+içe_aktar "../kutuphane/matematik.kora"
+içe_aktar "../kutuphane/metin.kora"
 
 işlev ana() -> tam {
-    değişken i = 0
-    iken i <= 10 {
-        yazdır("fib(", i, ") =", fib(i))
-        i = i + 1
-    }
+    yazdır("2^10 =", us(2, 10))
+    yazdır("EBOB(48, 18) =", ebob(48, 18))
+    yazdır("İçerir mi:", icerir_mi("Kora Programlama Dili", "Kora"))
     döndür 0
 }
 ```
@@ -34,28 +42,34 @@ Gereksinimler / Requirements: **Python 3.10+** (harici paket yok / zero external
 
 ```bash
 # Derle ve çalıştır / Compile and run
-python -m bootstrap.cli calistir ornekler/merhaba.kip
+python -m bootstrap.cli calistir ornekler/merhaba.kora
+
+# Çok dosyalı modül örneğini çalıştır / Run multi-file module example
+python -m bootstrap.cli calistir ornekler/modul_ornegi.kora
 
 # Çalıştırılabilir dosya üret / Build native binary
-python -m bootstrap.cli derle ornekler/fibonacci.kip -o fib
+python -m bootstrap.cli derle ornekler/fibonacci.kora -o fib
 
 # Sadece C99 çıktısı üret / Emit C99 only
-python -m bootstrap.cli c-uret ornekler/merhaba.kip -o merhaba.c
+python -m bootstrap.cli c-uret ornekler/merhaba.kora -o merhaba.c
 ```
 
-## Dil Özellikleri (Aşama 0.5 / Stage 0.5)
+## Dil Özellikleri / Language Features
 
 - **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi), `yapı` (struct)
-- **Anahtar Kelimeler:** `işlev`, `yapı`, `değişken`, `eğer`, `değilse`, `iken`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
-- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
-- **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür.
+- **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `değişken`, `eğer`, `değilse`, `iken`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
+- **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`) ve `metin.kora` (`icerir_mi`, `tekrarla`)
+- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
+- **Hata Raporlama:** Sözdizimi ve blok/parantez hatalarında Türkçe `Satır X, Sütun Y` konum bildirimi
+- **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür
 
-## Self-Hosting Yol Haritası / Roadmap
+## Yol Haritası / Roadmap
 
 - [x] **Aşama 0 (Bootstrap):** Python ile Lexer, Recursive-Descent Parser ve C99 Kod Üreteci (`gcc` backend)
-- [x] **Aşama 0.5 (Sistem & Veri Yapıları):** `yapı` (struct), `dizi` (array), dosya G/Ç (`dosya_oku`, `dosya_yaz`), komut satırı argümanları ve metin işleme yerleşikleri
-- [x] **Aşama 1 (Kip ile Kip Derleyicisi):** Derleyicinin kendisinin `.kip` ile yazılması ([derleyici/kip_derleyici.kip](derleyici/kip_derleyici.kip)) ve Aşama 0 ile `kip1` ikilisinin üretilmesi
-- [x] **Aşama 2 (Fixpoint Doğrulaması):** `kip1` → `kip2` → `kip3` derlemelerinin birebir aynı C99 çıktısı üretmesi (CI üzerinde her commit'te otomatik doğrulanır)
+- [x] **Aşama 0.5 (Sistem & Veri Yapıları):** `yapı`, `dizi[T]`, dosya G/Ç, CLI argümanları ve metin işleme yerleşikleri
+- [x] **Aşama 1 (Kip → Kora Self-Hosting):** Derleyicinin kendisinin `.kora` ile yazılması ([kora_derleyici.kora](derleyici/kora_derleyici.kora))
+- [x] **Aşama 2 (Fixpoint Doğrulaması):** `kora1` → `kora2` → `kora3` byte-by-byte C99 fixpoint testi (CI'da otomatik)
+- [x] **Aşama 3 (Modüller & Tanılama):** `içe_aktar` modül sistemi, `kutuphane/` standart kütüphanesi ve satır/sütun hata raporlaması
 
 ## Testler / Tests
 

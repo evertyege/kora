@@ -1,0 +1,11 @@
+// Çok dosyalı modül kullanımı örneği
+içe_aktar "../kutuphane/matematik.kora"
+içe_aktar "../kutuphane/metin.kora"
+
+işlev ana() -> tam {
+    yazdır("2^10 =", us(2, 10))
+    yazdır("EBOB(48, 18) =", ebob(48, 18))
+    yazdır("İçerir mi:", icerir_mi("Kora Programlama Dili", "Kora"))
+    yazdır(tekrarla("*", 5))
+    döndür 0
+}

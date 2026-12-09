@@ -1,8 +1,10 @@
-// Kip Aşama 1: Kendi kendini derleyebilen (self-hosting) Kip -> C99 derleyicisi
+// Kora Aşama 1: Kendi kendini derleyebilen (self-hosting) Kora -> C99 derleyicisi
 
 yapı Token {
     tur: metin,
-    deger: metin
+    deger: metin,
+    satir: tam,
+    sutun: tam
 }
 
 yapı Alan {
@@ -52,6 +54,7 @@ işlev tanımlayici_parca_mi(b: tam) -> mantık {
 işlev anahtar_kelime_turu(kelime: metin) -> metin {
     eğer kelime == "işlev" { döndür "ISLEV" }
     eğer kelime == "yapı" { döndür "YAPI" }
+    eğer kelime == "içe_aktar" { döndür "ICE_AKTAR" }
     eğer kelime == "değişken" { döndür "DEGISKEN" }
     eğer kelime == "eğer" { döndür "EGER" }
     eğer kelime == "değilse" { döndür "DEGILSE" }
@@ -123,32 +126,47 @@ işlev tokenle(kaynak: metin) -> dizi[Token] {
     değişken tokenlar: dizi[Token] = []
     değişken i = 0
     değişken n = uzunluk(kaynak)
+    değişken satir = 1
+    değişken sutun = 1
 
     iken i < n {
         değişken b = bayt_kodu(kaynak, i)
-        eğer b == 32 veya b == 9 veya b == 13 veya b == 10 {
+        eğer b == 32 veya b == 9 veya b == 13 {
             i = i + 1
+            sutun = sutun + 1
+        } değilse eğer b == 10 {
+            i = i + 1
+            satir = satir + 1
+            sutun = 1
         } değilse eğer b == 47 ve (i + 1) < n ve bayt_kodu(kaynak, i + 1) == 47 {
             iken i < n ve bayt_kodu(kaynak, i) != 10 {
                 i = i + 1
             }
         } değilse eğer (i + 1) < n ve alt_metin(kaynak, i, i + 2) == "->" {
-            ekle(tokenlar, Token { tur: "ARROW", deger: "->" })
+            ekle(tokenlar, Token { tur: "ARROW", deger: "->", satir: satir, sutun: sutun })
             i = i + 2
+            sutun = sutun + 2
         } değilse eğer (i + 1) < n ve alt_metin(kaynak, i, i + 2) == "==" {
-            ekle(tokenlar, Token { tur: "EQ", deger: "==" })
+            ekle(tokenlar, Token { tur: "EQ", deger: "==", satir: satir, sutun: sutun })
             i = i + 2
+            sutun = sutun + 2
         } değilse eğer (i + 1) < n ve alt_metin(kaynak, i, i + 2) == "!=" {
-            ekle(tokenlar, Token { tur: "NEQ", deger: "!=" })
+            ekle(tokenlar, Token { tur: "NEQ", deger: "!=", satir: satir, sutun: sutun })
             i = i + 2
+            sutun = sutun + 2
         } değilse eğer (i + 1) < n ve alt_metin(kaynak, i, i + 2) == "<=" {
-            ekle(tokenlar, Token { tur: "LTE", deger: "<=" })
+            ekle(tokenlar, Token { tur: "LTE", deger: "<=", satir: satir, sutun: sutun })
             i = i + 2
+            sutun = sutun + 2
         } değilse eğer (i + 1) < n ve alt_metin(kaynak, i, i + 2) == ">=" {
-            ekle(tokenlar, Token { tur: "GTE", deger: ">=" })
+            ekle(tokenlar, Token { tur: "GTE", deger: ">=", satir: satir, sutun: sutun })
             i = i + 2
+            sutun = sutun + 2
         } değilse eğer b == 34 {
+            değişken bas_satir = satir
+            değişken bas_sutun = sutun
             i = i + 1
+            sutun = sutun + 1
             değişken buf = ""
             iken i < n ve bayt_kodu(kaynak, i) != 34 {
                 değişken c = bayt_kodu(kaynak, i)
@@ -161,26 +179,33 @@ işlev tokenle(kaynak: metin) -> dizi[Token] {
                     değilse eğer nxt == 92 { buf = buf + "\\" }
                     değilse { buf = buf + karakter(kaynak, i + 1) }
                     i = i + 2
+                    sutun = sutun + 2
                 } değilse {
                     buf = buf + karakter(kaynak, i)
                     i = i + 1
+                    sutun = sutun + 1
                 }
             }
             i = i + 1
-            ekle(tokenlar, Token { tur: "STRING", deger: buf })
+            sutun = sutun + 1
+            ekle(tokenlar, Token { tur: "STRING", deger: buf, satir: bas_satir, sutun: bas_sutun })
         } değilse eğer rakam_mi(b) {
             değişken bas = i
+            değişken bas_sutun = sutun
             iken i < n ve rakam_mi(bayt_kodu(kaynak, i)) {
                 i = i + 1
+                sutun = sutun + 1
             }
-            ekle(tokenlar, Token { tur: "INT", deger: alt_metin(kaynak, bas, i) })
+            ekle(tokenlar, Token { tur: "INT", deger: alt_metin(kaynak, bas, i), satir: satir, sutun: bas_sutun })
         } değilse eğer harf_mi(b) {
             değişken bas = i
+            değişken bas_sutun = sutun
             iken i < n ve tanımlayici_parca_mi(bayt_kodu(kaynak, i)) {
                 i = i + 1
+                sutun = sutun + 1
             }
             değişken kelime = alt_metin(kaynak, bas, i)
-            ekle(tokenlar, Token { tur: anahtar_kelime_turu(kelime), deger: kelime })
+            ekle(tokenlar, Token { tur: anahtar_kelime_turu(kelime), deger: kelime, satir: satir, sutun: bas_sutun })
         } değilse {
             değişken tek = karakter(kaynak, i)
             değişken t_tur = "BILINMEYEN"
@@ -201,12 +226,13 @@ işlev tokenle(kaynak: metin) -> dizi[Token] {
             değilse eğer tek == "," { t_tur = "COMMA" }
             değilse eğer tek == ":" { t_tur = "COLON" }
             değilse eğer tek == "." { t_tur = "DOT" }
-            ekle(tokenlar, Token { tur: t_tur, deger: tek })
+            ekle(tokenlar, Token { tur: t_tur, deger: tek, satir: satir, sutun: sutun })
             i = i + 1
+            sutun = sutun + 1
         }
     }
 
-    ekle(tokenlar, Token { tur: "EOF", deger: "" })
+    ekle(tokenlar, Token { tur: "EOF", deger: "", satir: satir, sutun: sutun })
     döndür tokenlar
 }
 
@@ -928,14 +954,109 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
     döndür runtime_yardimcilar_uret() + dizi_kod + yapi_kod + ileri_bildirimler + "\n" + govdeler
 }
 
+işlev yol_dizini(yol: metin) -> metin {
+    değişken i = uzunluk(yol) - 1
+    iken i >= 0 {
+        değişken ch = karakter(yol, i)
+        eğer ch == "/" veya ch == "\\" {
+            döndür alt_metin(yol, 0, i + 1)
+        }
+        i = i - 1
+    }
+    döndür ""
+}
+
+işlev kaynaklari_birlestir(dosya_yolu: metin, ziyaret_edilen: dizi[metin]) -> metin {
+    değişken i = 0
+    iken i < uzunluk(ziyaret_edilen) {
+        eğer ziyaret_edilen[i] == dosya_yolu { döndür "" }
+        i = i + 1
+    }
+    ekle(ziyaret_edilen, dosya_yolu)
+    değişken icerik = dosya_oku(dosya_yolu)
+    değişken tokenlar = tokenle(icerik)
+    değişken k = 0
+    değişken ithal_kodu = ""
+    değişken taban_dizin = yol_dizini(dosya_yolu)
+
+    iken tokenlar[k].tur == "ICE_AKTAR" {
+        k = k + 1
+        eğer tokenlar[k].tur == "STRING" {
+            değişken hedef = taban_dizin + tokenlar[k].deger
+            ithal_kodu = ithal_kodu + kaynaklari_birlestir(hedef, ziyaret_edilen) + "\n"
+            k = k + 1
+        }
+    }
+
+    // ice_aktar satırlarını atlayıp kalan kodu çıkar (yorum veya satır bazlı)
+    değişken temiz = ""
+    değişken pos = 0
+    değişken n = uzunluk(icerik)
+    iken pos < n {
+        değişken satir_bas = pos
+        iken pos < n ve bayt_kodu(icerik, pos) != 10 {
+            pos = pos + 1
+        }
+        değişken satir_metin = alt_metin(icerik, satir_bas, pos)
+        eğer pos < n { pos = pos + 1 }
+        eğer uzunluk(satir_metin) >= 10 ve alt_metin(satir_metin, 0, 10) == "içe_aktar " {
+            // İçe aktarma satırı zaten birleştirildi
+        } değilse {
+            temiz = temiz + satir_metin + "\n"
+        }
+    }
+    döndür ithal_kodu + temiz
+}
+
+işlev sözdizimi_dogrula(tokenlar: dizi[Token]) -> metin {
+    değişken k = 0
+    değişken blok_derinlik = 0
+    değişken parantez_derinlik = 0
+    iken tokenlar[k].tur != "EOF" {
+        değişken t = tokenlar[k]
+        eğer t.tur == "BILINMEYEN" {
+            döndür "Hata [Satır " + tam_metne(t.satir) + ", Sütun " + tam_metne(t.sutun) + "]: Beklenmeyen karakter '" + t.deger + "'"
+        }
+        eğer t.tur == "LBRACE" { blok_derinlik = blok_derinlik + 1 }
+        değilse eğer t.tur == "RBRACE" {
+            blok_derinlik = blok_derinlik - 1
+            eğer blok_derinlik < 0 {
+                döndür "Hata [Satır " + tam_metne(t.satir) + ", Sütun " + tam_metne(t.sutun) + "]: Fazla '}' bulundu"
+            }
+        }
+        eğer t.tur == "LPAREN" { parantez_derinlik = parantez_derinlik + 1 }
+        değilse eğer t.tur == "RPAREN" {
+            parantez_derinlik = parantez_derinlik - 1
+            eğer parantez_derinlik < 0 {
+                döndür "Hata [Satır " + tam_metne(t.satir) + ", Sütun " + tam_metne(t.sutun) + "]: Fazla ')' bulundu"
+            }
+        }
+        k = k + 1
+    }
+    eğer blok_derinlik > 0 {
+        döndür "Hata: Kapatılmamış '{' bloğu var"
+    }
+    eğer parantez_derinlik > 0 {
+        döndür "Hata: Kapatılmamış '(' parantezi var"
+    }
+    döndür ""
+}
+
 işlev ana() -> tam {
     eğer arguman_sayisi() < 3 {
-        yazdır("Kullanım: kip1 <girdi.kip> <cikti.c>")
+        yazdır("Kullanım: kora1 <girdi.kora> <cikti.c>")
         döndür 1
     }
     değişken girdi = arguman(1)
     değişken cikti = arguman(2)
-    değişken kaynak = dosya_oku(girdi)
+    değişken ziyaret: dizi[metin] = []
+    değişken kaynak = kaynaklari_birlestir(girdi, ziyaret)
+    değişken tokenlar = tokenle(kaynak)
+    değişken hata = sözdizimi_dogrula(tokenlar)
+    eğer hata != "" {
+        yazdır(hata)
+        döndür 1
+    }
     değişken c_kodu = c_kodu_uret(kaynak)
     değişken basarili = dosya_yaz(cikti, c_kodu)
     eğer değil basarili {

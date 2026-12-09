@@ -7,6 +7,7 @@ from typing import List
 KEYWORDS = {
     "işlev": "ISLEV",
     "yapı": "YAPI",
+    "içe_aktar": "ICE_AKTAR",
     "değişken": "DEGISKEN",
     "eğer": "EGER",
     "değilse": "DEGILSE",

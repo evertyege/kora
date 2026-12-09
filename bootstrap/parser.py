@@ -14,6 +14,7 @@ class ParseError(Exception):
 
 @dataclass
 class Program:
+    imports: List[str]
     structs: List["StructDecl"]
     functions: List["FunctionDecl"]
 
@@ -189,8 +190,13 @@ class Parser:
         return self._advance()
 
     def parse(self) -> Program:
+        imports: List[str] = []
         structs: List[StructDecl] = []
         functions: List[FunctionDecl] = []
+        while self._peek().kind == "ICE_AKTAR":
+            self._advance()
+            path_tok = self._expect("STRING", "'içe_aktar' sonrası dosya yolu bekleniyordu")
+            imports.append(path_tok.value)
         while self._peek().kind != "EOF":
             if self._peek().kind == "YAPI":
                 decl = self._parse_struct()
@@ -198,7 +204,7 @@ class Parser:
                 structs.append(decl)
             else:
                 functions.append(self._parse_function())
-        return Program(structs, functions)
+        return Program(imports, structs, functions)
 
     def _parse_type(self) -> str:
         tok = self._expect("IDENT", "Tip adı bekleniyordu (tam, ondalık, metin, mantık, hiç, dizi[T] veya yapı)")
