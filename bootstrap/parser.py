@@ -1,7 +1,7 @@
 """Recursive-descent parser and AST definitions for the Kip language."""
 
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 from .lexer import Token
 
@@ -14,6 +14,7 @@ class ParseError(Exception):
 
 @dataclass
 class Program:
+    structs: List["StructDecl"]
     functions: List["FunctionDecl"]
 
 
@@ -21,6 +22,12 @@ class Program:
 class Param:
     name: str
     type_name: str
+
+
+@dataclass
+class StructDecl:
+    name: str
+    fields: List[Param]
 
 
 @dataclass
@@ -45,6 +52,12 @@ class VarDecl(Stmt):
 @dataclass
 class AssignStmt(Stmt):
     name: str
+    value: "Expr"
+
+
+@dataclass
+class TargetAssignStmt(Stmt):
+    target: "Expr"
     value: "Expr"
 
 
@@ -96,6 +109,17 @@ class BoolLit(Expr):
 
 
 @dataclass
+class ArrayLit(Expr):
+    elements: List[Expr]
+
+
+@dataclass
+class StructLit(Expr):
+    name: str
+    fields: List[Tuple[str, Expr]]
+
+
+@dataclass
 class VarExpr(Expr):
     name: str
 
@@ -119,18 +143,34 @@ class CallExpr(Expr):
     args: List[Expr]
 
 
+@dataclass
+class IndexExpr(Expr):
+    target: Expr
+    index: Expr
+
+
+@dataclass
+class FieldExpr(Expr):
+    target: Expr
+    field: str
+
+
 # --- Parser ---
 
-VALID_TYPES = {"tam", "ondalık", "metin", "mantık", "hiç"}
+BUILTIN_TYPES = {"tam", "ondalık", "metin", "mantık", "hiç"}
 
 
 class Parser:
     def __init__(self, tokens: List[Token]) -> None:
         self.tokens = tokens
         self.pos = 0
+        self.struct_names: Set[str] = set()
 
-    def _peek(self) -> Token:
-        return self.tokens[self.pos]
+    def _peek(self, offset: int = 0) -> Token:
+        idx = self.pos + offset
+        if idx >= len(self.tokens):
+            return self.tokens[-1]
+        return self.tokens[idx]
 
     def _advance(self) -> Token:
         tok = self.tokens[self.pos]
@@ -149,16 +189,41 @@ class Parser:
         return self._advance()
 
     def parse(self) -> Program:
+        structs: List[StructDecl] = []
         functions: List[FunctionDecl] = []
         while self._peek().kind != "EOF":
-            functions.append(self._parse_function())
-        return Program(functions)
+            if self._peek().kind == "YAPI":
+                decl = self._parse_struct()
+                self.struct_names.add(decl.name)
+                structs.append(decl)
+            else:
+                functions.append(self._parse_function())
+        return Program(structs, functions)
 
     def _parse_type(self) -> str:
-        tok = self._expect("IDENT", "Tip adı bekleniyordu (tam, ondalık, metin, mantık, hiç)")
-        if tok.value not in VALID_TYPES:
-            raise ParseError(f"Satır {tok.line}, sütun {tok.col}: Geçersiz tip '{tok.value}'")
-        return tok.value
+        tok = self._expect("IDENT", "Tip adı bekleniyordu (tam, ondalık, metin, mantık, hiç, dizi[T] veya yapı)")
+        if tok.value == "dizi":
+            self._expect("LBRACKET", "'dizi' tipinden sonra '[' bekleniyordu")
+            inner = self._parse_type()
+            self._expect("RBRACKET", "']' bekleniyordu")
+            return f"dizi[{inner}]"
+        if tok.value in BUILTIN_TYPES or tok.value in self.struct_names:
+            return tok.value
+        raise ParseError(f"Satır {tok.line}, sütun {tok.col}: Geçersiz tip '{tok.value}'")
+
+    def _parse_struct(self) -> StructDecl:
+        self._expect("YAPI", "'yapı' anahtar kelimesi bekleniyordu")
+        name = self._expect("IDENT", "Yapı adı bekleniyordu").value
+        self._expect("LBRACE", "'{' bekleniyordu")
+        fields: List[Param] = []
+        while self._peek().kind not in ("RBRACE", "EOF"):
+            f_name = self._expect("IDENT", "Alan adı bekleniyordu").value
+            self._expect("COLON", "Alan tipinden önce ':' bekleniyordu")
+            f_type = self._parse_type()
+            fields.append(Param(f_name, f_type))
+            self._match("COMMA")
+        self._expect("RBRACE", "'}' bekleniyordu")
+        return StructDecl(name, fields)
 
     def _parse_function(self) -> FunctionDecl:
         self._expect("ISLEV", "'işlev' anahtar kelimesi bekleniyordu")
@@ -228,13 +293,16 @@ class Parser:
                 return ReturnStmt(None)
             return ReturnStmt(self._parse_expr())
 
-        # Assignment: IDENT = expr
-        if tok.kind == "IDENT" and self.pos + 1 < len(self.tokens) and self.tokens[self.pos + 1].kind == "ASSIGN":
-            name = self._advance().value
-            self._advance()  # '='
-            return AssignStmt(name, self._parse_expr())
+        expr = self._parse_expr()
+        if self._match("ASSIGN"):
+            val = self._parse_expr()
+            if isinstance(expr, VarExpr):
+                return AssignStmt(expr.name, val)
+            if isinstance(expr, (FieldExpr, IndexExpr)):
+                return TargetAssignStmt(expr, val)
+            raise ParseError(f"Satır {tok.line}, sütun {tok.col}: Geçersiz atama hedefi")
 
-        return ExprStmt(self._parse_expr())
+        return ExprStmt(expr)
 
     def _parse_expr(self) -> Expr:
         return self._parse_or()
@@ -298,7 +366,21 @@ class Parser:
         if tok:
             op = "!" if tok.kind == "DEGIL" else "-"
             return UnaryExpr(op, self._parse_unary())
-        return self._parse_primary()
+        return self._parse_postfix()
+
+    def _parse_postfix(self) -> Expr:
+        expr = self._parse_primary()
+        while True:
+            if self._match("LBRACKET"):
+                idx = self._parse_expr()
+                self._expect("RBRACKET", "']' bekleniyordu")
+                expr = IndexExpr(expr, idx)
+            elif self._match("DOT"):
+                field = self._expect("IDENT", "Alan adı bekleniyordu").value
+                expr = FieldExpr(expr, field)
+            else:
+                break
+        return expr
 
     def _parse_primary(self) -> Expr:
         tok = self._peek()
@@ -319,6 +401,17 @@ class Parser:
             self._advance()
             return BoolLit(False)
 
+        if tok.kind == "LBRACKET":
+            self._advance()
+            elems: List[Expr] = []
+            if self._peek().kind != "RBRACKET":
+                while True:
+                    elems.append(self._parse_expr())
+                    if not self._match("COMMA"):
+                        break
+            self._expect("RBRACKET", "']' bekleniyordu")
+            return ArrayLit(elems)
+
         if tok.kind == "LPAREN":
             self._advance()
             expr = self._parse_expr()
@@ -327,6 +420,17 @@ class Parser:
 
         if tok.kind == "IDENT":
             name = self._advance().value
+            if name in self.struct_names and self._match("LBRACE"):
+                fields: List[Tuple[str, Expr]] = []
+                while self._peek().kind not in ("RBRACE", "EOF"):
+                    f_name = self._expect("IDENT", "Alan adı bekleniyordu").value
+                    self._expect("COLON", "':' bekleniyordu")
+                    f_val = self._parse_expr()
+                    fields.append((f_name, f_val))
+                    self._match("COMMA")
+                self._expect("RBRACE", "'}' bekleniyordu")
+                return StructLit(name, fields)
+
             if self._match("LPAREN"):
                 args: List[Expr] = []
                 if self._peek().kind != "RPAREN":

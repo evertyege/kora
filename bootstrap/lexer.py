@@ -6,6 +6,7 @@ from typing import List
 
 KEYWORDS = {
     "işlev": "ISLEV",
+    "yapı": "YAPI",
     "değişken": "DEGISKEN",
     "eğer": "EGER",
     "değilse": "DEGILSE",
@@ -100,6 +101,9 @@ def tokenize(source: str) -> List[Token]:
             "}": "RBRACE",
             ",": "COMMA",
             ":": "COLON",
+            "[": "LBRACKET",
+            "]": "RBRACKET",
+            ".": "DOT",
         }
         if ch in one_map:
             tokens.append(Token(one_map[ch], ch, line, start_col))

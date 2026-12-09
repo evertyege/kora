@@ -43,17 +43,17 @@ python -m bootstrap.cli derle ornekler/fibonacci.kip -o fib
 python -m bootstrap.cli c-uret ornekler/merhaba.kip -o merhaba.c
 ```
 
-## Dil Özellikleri (Aşama 0 / Stage 0)
+## Dil Özellikleri (Aşama 0.5 / Stage 0.5)
 
-- **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`)
-- **Anahtar Kelimeler:** `işlev`, `değişken`, `eğer`, `değilse`, `iken`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
+- **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi), `yapı` (struct)
+- **Anahtar Kelimeler:** `işlev`, `yapı`, `değişken`, `eğer`, `değilse`, `iken`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
+- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
 - **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür.
-- **Yerleşik Çıktı:** `yazdır(...)` tüm temel tipleri otomatik biçimlendirir.
 
 ## Self-Hosting Yol Haritası / Roadmap
 
 - [x] **Aşama 0 (Bootstrap):** Python ile Lexer, Recursive-Descent Parser ve C99 Kod Üreteci (`gcc` backend)
-- [ ] **Aşama 0.5 (Sistem & Veri Yapıları):** `yapı` (struct), `dizi` (array), dosya G/Ç (`dosya_oku`, `dosya_yaz`), komut satırı argümanları ve metin işleme yerleşikleri
+- [x] **Aşama 0.5 (Sistem & Veri Yapıları):** `yapı` (struct), `dizi` (array), dosya G/Ç (`dosya_oku`, `dosya_yaz`), komut satırı argümanları ve metin işleme yerleşikleri
 - [ ] **Aşama 1 (Kip ile Kip Derleyicisi):** Derleyicinin kendisinin `.kip` ile yazılması (`derleyici/ana.kip`) ve Aşama 0 ile `kip1` ikilisinin üretilmesi
 - [ ] **Aşama 2 (Fixpoint Doğrulaması):** `kip1` → `kip2` → `kip3` derlemelerinin birebir aynı C99 çıktısı üretmesi
 

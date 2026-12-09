@@ -1,0 +1,19 @@
+// Yapı (struct) ve dinamik dizi örneği
+yapı Öğrenci {
+    ad: metin,
+    puan: tam
+}
+
+işlev ana() -> tam {
+    değişken liste: dizi[Öğrenci] = []
+    ekle(liste, Öğrenci { ad: "Ege", puan: 95 })
+    ekle(liste, Öğrenci { ad: "Deniz", puan: 88 })
+
+    değişken i = 0
+    iken i < uzunluk(liste) {
+        değişken ogr = liste[i]
+        yazdır(ogr.ad, "->", ogr.puan)
+        i = i + 1
+    }
+    döndür 0
+}

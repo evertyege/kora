@@ -67,7 +67,38 @@ işlev ana() -> tam {
 
     def test_c_generation_contains_main(self) -> None:
         c = compile_source_to_c("işlev ana() -> tam { döndür 0 }")
-        self.assertIn("int main(void)", c)
+        self.assertIn("int main(", c)
+
+    def test_structs_and_arrays(self) -> None:
+        out = self._compile_and_run((ROOT / "ornekler" / "yapi_ve_dizi.kip").read_text(encoding="utf-8"))
+        self.assertEqual(out.splitlines(), ["Ege -> 95", "Deniz -> 88"])
+
+    def test_array_indexing_and_mutation(self) -> None:
+        src = """
+işlev ana() -> tam {
+    değişken sayılar: dizi[tam] = [10, 20]
+    ekle(sayılar, 30)
+    sayılar[1] = 25
+    yazdır(sayılar[0] + sayılar[1] + sayılar[2], uzunluk(sayılar))
+    döndür 0
+}
+"""
+        self.assertEqual(self._compile_and_run(src), "65 3")
+
+    def test_string_helpers_and_file_io(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = (Path(tmpdir) / "deneme.txt").as_posix()
+            src = f"""
+işlev ana() -> tam {{
+    değişken met = "Merhaba" + " " + tam_metne(2026)
+    değişken parça = alt_metin(met, 0, 7)
+    değişken ok = dosya_yaz("{target}", met)
+    değişken okunan = dosya_oku("{target}")
+    yazdır(ok, parça, karakter(met, 0), uzunluk(okunan))
+    döndür 0
+}}
+"""
+            self.assertEqual(self._compile_and_run(src), "doğru Merhaba M 12")
 
 
 if __name__ == "__main__":

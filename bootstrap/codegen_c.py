@@ -1,22 +1,28 @@
-"""C99 code generator for the Kip language."""
+"""C99 code generator for the Kip language (Stage 0.5: structs, arrays, strings, file IO)."""
 
-from typing import Dict, List
+from typing import Dict, List, Set
 
 from .parser import (
+    ArrayLit,
     AssignStmt,
     BinaryExpr,
     BoolLit,
     CallExpr,
     Expr,
     ExprStmt,
+    FieldExpr,
     FloatLit,
     FunctionDecl,
     IfStmt,
+    IndexExpr,
     IntLit,
     Program,
     ReturnStmt,
     Stmt,
     StringLit,
+    StructDecl,
+    StructLit,
+    TargetAssignStmt,
     UnaryExpr,
     VarDecl,
     VarExpr,
@@ -24,12 +30,26 @@ from .parser import (
 )
 
 
-TYPE_MAP = {
+BUILTIN_TYPE_MAP = {
     "tam": "int64_t",
     "ondalık": "double",
     "metin": "const char*",
     "mantık": "bool",
     "hiç": "void",
+}
+
+BUILTIN_FN_RETURNS = {
+    "yazdır": "hiç",
+    "uzunluk": "tam",
+    "karakter": "metin",
+    "alt_metin": "metin",
+    "metin_birlestir": "metin",
+    "tam_metne": "metin",
+    "dosya_oku": "metin",
+    "dosya_yaz": "mantık",
+    "arguman_sayisi": "tam",
+    "arguman": "metin",
+    "ekle": "hiç",
 }
 
 _TR_MAP = str.maketrans(
@@ -61,6 +81,20 @@ def mangle(name: str) -> str:
     return f"kip_{safe}"
 
 
+def is_array_type(kip_type: str) -> bool:
+    return kip_type.startswith("dizi[") and kip_type.endswith("]")
+
+
+def array_elem_type(kip_type: str) -> str:
+    return kip_type[5:-1]
+
+
+def array_c_name(elem_kip_type: str) -> str:
+    if is_array_type(elem_kip_type):
+        return f"kip_dizi_{array_c_name(array_elem_type(elem_kip_type))}"
+    return f"kip_dizi_{mangle(elem_kip_type)}"
+
+
 def _escape_c_string(s: str) -> str:
     out: List[str] = []
     for ch in s:
@@ -82,9 +116,17 @@ def _escape_c_string(s: str) -> str:
 class CCodeGenerator:
     def __init__(self, program: Program) -> None:
         self.program = program
+        self.structs: Dict[str, StructDecl] = {s.name: s for s in program.structs}
         self.fn_return_types: Dict[str, str] = {fn.name: fn.return_type for fn in program.functions}
+        self.array_elem_types: List[str] = []
+        self._seen_array_elems: Set[str] = set()
         self.lines: List[str] = []
         self.indent = 0
+        self._tmp_counter = 0
+
+    def _next_tmp(self) -> str:
+        self._tmp_counter += 1
+        return f"_kip_tmp_{self._tmp_counter}"
 
     def _emit(self, line: str = "") -> None:
         if line:
@@ -92,8 +134,124 @@ class CCodeGenerator:
         else:
             self.lines.append("")
 
+    def _c_type(self, kip_type: str) -> str:
+        if kip_type in BUILTIN_TYPE_MAP:
+            return BUILTIN_TYPE_MAP[kip_type]
+        if kip_type in self.structs:
+            return mangle(kip_type)
+        if is_array_type(kip_type):
+            elem = array_elem_type(kip_type)
+            self._register_array_type(elem)
+            return array_c_name(elem)
+        raise CodeGenError(f"Bilinmeyen tip: '{kip_type}'")
+
+    def _register_array_type(self, elem_type: str) -> None:
+        if is_array_type(elem_type):
+            self._register_array_type(array_elem_type(elem_type))
+        if elem_type not in self._seen_array_elems:
+            self._seen_array_elems.add(elem_type)
+            self.array_elem_types.append(elem_type)
+
+    def _collect_array_types(self) -> None:
+        for s in self.program.structs:
+            for f in s.fields:
+                if is_array_type(f.type_name):
+                    self._register_array_type(array_elem_type(f.type_name))
+        for fn in self.program.functions:
+            for p in fn.params:
+                if is_array_type(p.type_name):
+                    self._register_array_type(array_elem_type(p.type_name))
+            if is_array_type(fn.return_type):
+                self._register_array_type(array_elem_type(fn.return_type))
+            self._scan_stmts_for_arrays(fn.body, {p.name: p.type_name for p in fn.params})
+
+    def _scan_stmts_for_arrays(self, stmts: List[Stmt], env: Dict[str, str]) -> None:
+        for stmt in stmts:
+            if isinstance(stmt, VarDecl):
+                t = stmt.type_name or self._infer_type(stmt.value, env)
+                env[stmt.name] = t
+                if is_array_type(t):
+                    self._register_array_type(array_elem_type(t))
+            elif isinstance(stmt, IfStmt):
+                self._scan_stmts_for_arrays(stmt.then_body, dict(env))
+                if stmt.else_body:
+                    self._scan_stmts_for_arrays(stmt.else_body, dict(env))
+            elif isinstance(stmt, WhileStmt):
+                self._scan_stmts_for_arrays(stmt.body, dict(env))
+
+    def _emit_runtime_helpers(self) -> None:
+        self._emit("static int kip_argc = 0;")
+        self._emit("static char** kip_argv = NULL;")
+        self._emit("")
+        self._emit("static const char* kip_rt_birlestir(const char* a, const char* b) {")
+        self._emit("    size_t la = strlen(a), lb = strlen(b);")
+        self._emit("    char* buf = (char*)malloc(la + lb + 1);")
+        self._emit("    memcpy(buf, a, la);")
+        self._emit("    memcpy(buf + la, b, lb + 1);")
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static const char* kip_rt_karakter(const char* s, int64_t i) {")
+        self._emit("    int64_t len = (int64_t)strlen(s);")
+        self._emit('    if (i < 0 || i >= len) return "";')
+        self._emit("    char* buf = (char*)malloc(2);")
+        self._emit("    buf[0] = s[i]; buf[1] = '\\0';")
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static const char* kip_rt_alt_metin(const char* s, int64_t bas, int64_t son) {")
+        self._emit("    int64_t len = (int64_t)strlen(s);")
+        self._emit("    if (bas < 0) bas = 0;")
+        self._emit("    if (son > len) son = len;")
+        self._emit('    if (bas >= son) return "";')
+        self._emit("    size_t n = (size_t)(son - bas);")
+        self._emit("    char* buf = (char*)malloc(n + 1);")
+        self._emit("    memcpy(buf, s + bas, n);")
+        self._emit("    buf[n] = '\\0';")
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static const char* kip_rt_tam_metne(int64_t n) {")
+        self._emit("    char* buf = (char*)malloc(32);")
+        self._emit('    snprintf(buf, 32, "%lld", (long long)n);')
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static const char* kip_rt_dosya_oku(const char* yol) {")
+        self._emit('    FILE* f = fopen(yol, "rb");')
+        self._emit('    if (!f) return "";')
+        self._emit("    fseek(f, 0, SEEK_END);")
+        self._emit("    long sz = ftell(f);")
+        self._emit("    fseek(f, 0, SEEK_SET);")
+        self._emit("    if (sz < 0) { fclose(f); return \"\"; }")
+        self._emit("    char* buf = (char*)malloc((size_t)sz + 1);")
+        self._emit("    size_t rd = fread(buf, 1, (size_t)sz, f);")
+        self._emit("    buf[rd] = '\\0';")
+        self._emit("    fclose(f);")
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static bool kip_rt_dosya_yaz(const char* yol, const char* icerik) {")
+        self._emit('    FILE* f = fopen(yol, "wb");')
+        self._emit("    if (!f) return false;")
+        self._emit("    size_t n = strlen(icerik);")
+        self._emit("    size_t wr = fwrite(icerik, 1, n, f);")
+        self._emit("    fclose(f);")
+        self._emit("    return wr == n;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static int64_t kip_rt_arguman_sayisi(void) { return (int64_t)kip_argc; }")
+        self._emit("static const char* kip_rt_arguman(int64_t i) {")
+        self._emit('    if (i < 0 || i >= (int64_t)kip_argc) return "";')
+        self._emit("    return kip_argv[i];")
+        self._emit("}")
+        self._emit("")
+
     def generate(self) -> str:
+        self._collect_array_types()
+
         self._emit("#include <stdio.h>")
+        self._emit("#include <stdlib.h>")
         self._emit("#include <stdint.h>")
         self._emit("#include <stdbool.h>")
         self._emit("#include <string.h>")
@@ -101,6 +259,33 @@ class CCodeGenerator:
         self._emit("#include <windows.h>")
         self._emit("#endif")
         self._emit("")
+
+        self._emit_runtime_helpers()
+
+        # Struct definitions
+        for s in self.program.structs:
+            self._emit("typedef struct {")
+            self.indent += 1
+            for f in s.fields:
+                self._emit(f"{self._c_type(f.type_name)} {mangle(f.name)};")
+            self.indent -= 1
+            self._emit(f"}} {mangle(s.name)};")
+            self._emit("")
+
+        # Dynamic array types & helpers
+        for elem_type in self.array_elem_types:
+            c_elem = self._c_type(elem_type)
+            arr_t = array_c_name(elem_type)
+            self._emit(f"typedef struct {{ {c_elem}* veri; int64_t uzunluk; int64_t kapasite; }} {arr_t};")
+            self._emit(f"static void {arr_t}_ekle({arr_t}* d, {c_elem} val) {{")
+            self._emit("    if (d->uzunluk >= d->kapasite) {")
+            self._emit("        int64_t yeni = d->kapasite == 0 ? 4 : d->kapasite * 2;")
+            self._emit(f"        d->veri = ({c_elem}*)realloc(d->veri, (size_t)yeni * sizeof({c_elem}));")
+            self._emit("        d->kapasite = yeni;")
+            self._emit("    }")
+            self._emit("    d->veri[d->uzunluk++] = val;")
+            self._emit("}")
+            self._emit("")
 
         # Forward declarations
         for fn in self.program.functions:
@@ -117,9 +302,9 @@ class CCodeGenerator:
 
     def _fn_signature(self, fn: FunctionDecl) -> str:
         if fn.name == "ana":
-            return "int main(void)"
-        ret = TYPE_MAP[fn.return_type]
-        params = ", ".join(f"{TYPE_MAP[p.type_name]} {mangle(p.name)}" for p in fn.params) or "void"
+            return "int main(int argc, char** argv)"
+        ret = self._c_type(fn.return_type)
+        params = ", ".join(f"{self._c_type(p.type_name)} {mangle(p.name)}" for p in fn.params) or "void"
         return f"{ret} {mangle(fn.name)}({params})"
 
     def _gen_function(self, fn: FunctionDecl) -> None:
@@ -128,6 +313,8 @@ class CCodeGenerator:
         self.indent += 1
 
         if fn.name == "ana":
+            self._emit("kip_argc = argc;")
+            self._emit("kip_argv = argv;")
             self._emit("#ifdef _WIN32")
             self._emit("SetConsoleOutputCP(65001);")
             self._emit("#endif")
@@ -150,10 +337,31 @@ class CCodeGenerator:
             return "metin"
         if isinstance(expr, BoolLit):
             return "mantık"
+        if isinstance(expr, ArrayLit):
+            if not expr.elements:
+                return "dizi[tam]"
+            return f"dizi[{self._infer_type(expr.elements[0], env)}]"
+        if isinstance(expr, StructLit):
+            return expr.name
         if isinstance(expr, VarExpr):
             if expr.name not in env:
                 raise CodeGenError(f"Tanımsız değişken: '{expr.name}'")
             return env[expr.name]
+        if isinstance(expr, IndexExpr):
+            t = self._infer_type(expr.target, env)
+            if is_array_type(t):
+                return array_elem_type(t)
+            if t == "metin":
+                return "metin"
+            raise CodeGenError(f"'{t}' tipinde indeksleme yapılamaz")
+        if isinstance(expr, FieldExpr):
+            t = self._infer_type(expr.target, env)
+            if t not in self.structs:
+                raise CodeGenError(f"'{t}' bir yapı değil")
+            for f in self.structs[t].fields:
+                if f.name == expr.field:
+                    return f.type_name
+            raise CodeGenError(f"'{t}' yapısında '{expr.field}' alanı yok")
         if isinstance(expr, UnaryExpr):
             if expr.op == "!":
                 return "mantık"
@@ -163,12 +371,14 @@ class CCodeGenerator:
                 return "mantık"
             lt = self._infer_type(expr.left, env)
             rt = self._infer_type(expr.right, env)
+            if lt == "metin" or rt == "metin":
+                return "metin"
             if lt == "ondalık" or rt == "ondalık":
                 return "ondalık"
             return lt
         if isinstance(expr, CallExpr):
-            if expr.callee == "yazdır":
-                return "hiç"
+            if expr.callee in BUILTIN_FN_RETURNS:
+                return BUILTIN_FN_RETURNS[expr.callee]
             if expr.callee not in self.fn_return_types:
                 raise CodeGenError(f"Tanımsız işlev: '{expr.callee}'")
             return self.fn_return_types[expr.callee]
@@ -176,11 +386,18 @@ class CCodeGenerator:
 
     def _gen_stmt(self, stmt: Stmt, env: Dict[str, str], is_main: bool) -> None:
         if isinstance(stmt, VarDecl):
-            inferred = self._infer_type(stmt.value, env)
-            vtype = stmt.type_name or inferred
+            vtype = stmt.type_name or self._infer_type(stmt.value, env)
             env[stmt.name] = vtype
+            c_type = self._c_type(vtype)
+            if isinstance(stmt.value, ArrayLit) and is_array_type(vtype):
+                self._emit(f"{c_type} {mangle(stmt.name)} = {{NULL, 0, 0}};")
+                elem_t = array_elem_type(vtype)
+                arr_t = array_c_name(elem_t)
+                for el in stmt.value.elements:
+                    self._emit(f"{arr_t}_ekle(&{mangle(stmt.name)}, {self._gen_expr(el, env)});")
+                return
             c_val = self._gen_expr(stmt.value, env)
-            self._emit(f"{TYPE_MAP[vtype]} {mangle(stmt.name)} = {c_val};")
+            self._emit(f"{c_type} {mangle(stmt.name)} = {c_val};")
             return
 
         if isinstance(stmt, AssignStmt):
@@ -188,6 +405,12 @@ class CCodeGenerator:
                 raise CodeGenError(f"Atama yapılan değişken tanımlı değil: '{stmt.name}'")
             c_val = self._gen_expr(stmt.value, env)
             self._emit(f"{mangle(stmt.name)} = {c_val};")
+            return
+
+        if isinstance(stmt, TargetAssignStmt):
+            lhs = self._gen_lvalue(stmt.target, env)
+            val = self._gen_expr(stmt.value, env)
+            self._emit(f"{lhs} = {val};")
             return
 
         if isinstance(stmt, IfStmt):
@@ -231,10 +454,38 @@ class CCodeGenerator:
             if isinstance(stmt.expr, CallExpr) and stmt.expr.callee == "yazdır":
                 self._gen_print(stmt.expr.args, env)
                 return
+            if isinstance(stmt.expr, CallExpr) and stmt.expr.callee == "ekle":
+                self._gen_array_append(stmt.expr.args, env)
+                return
             self._emit(f"{self._gen_expr(stmt.expr, env)};")
             return
 
         raise CodeGenError(f"Bilinmeyen deyim türü: {type(stmt).__name__}")
+
+    def _gen_lvalue(self, expr: Expr, env: Dict[str, str]) -> str:
+        if isinstance(expr, VarExpr):
+            return mangle(expr.name)
+        if isinstance(expr, FieldExpr):
+            return f"({self._gen_expr(expr.target, env)}).{mangle(expr.field)}"
+        if isinstance(expr, IndexExpr):
+            t = self._infer_type(expr.target, env)
+            if not is_array_type(t):
+                raise CodeGenError(f"'{t}' indeks atamasını desteklemiyor")
+            return f"({self._gen_expr(expr.target, env)}).veri[{self._gen_expr(expr.index, env)}]"
+        raise CodeGenError("Geçersiz sol-taraf ifadesi")
+
+    def _gen_array_append(self, args: List[Expr], env: Dict[str, str]) -> None:
+        if len(args) != 2:
+            raise CodeGenError("'ekle' 2 argüman alır: ekle(dizi, eleman)")
+        arr_expr, val_expr = args
+        arr_t = self._infer_type(arr_expr, env)
+        if not is_array_type(arr_t):
+            raise CodeGenError("'ekle' ilk argümanı bir dizi olmalıdır")
+        elem_t = array_elem_type(arr_t)
+        c_arr_t = array_c_name(elem_t)
+        lval = self._gen_lvalue(arr_expr, env)
+        c_val = self._gen_expr(val_expr, env)
+        self._emit(f"{c_arr_t}_ekle(&({lval}), {c_val});")
 
     def _gen_print(self, args: List[Expr], env: Dict[str, str]) -> None:
         if not args:
@@ -272,10 +523,24 @@ class CCodeGenerator:
             return _escape_c_string(expr.value)
         if isinstance(expr, BoolLit):
             return "true" if expr.value else "false"
+        if isinstance(expr, StructLit):
+            parts = ", ".join(f".{mangle(fname)} = {self._gen_expr(fval, env)}" for fname, fval in expr.fields)
+            return f"(({mangle(expr.name)}){{ {parts} }})"
+        if isinstance(expr, ArrayLit):
+            elem_t = self._infer_type(expr.elements[0], env) if expr.elements else "tam"
+            self._register_array_type(elem_t)
+            return f"(({array_c_name(elem_t)}){{NULL, 0, 0}})"
         if isinstance(expr, VarExpr):
             if expr.name not in env:
                 raise CodeGenError(f"Tanımsız değişken: '{expr.name}'")
             return mangle(expr.name)
+        if isinstance(expr, FieldExpr):
+            return f"({self._gen_expr(expr.target, env)}).{mangle(expr.field)}"
+        if isinstance(expr, IndexExpr):
+            t = self._infer_type(expr.target, env)
+            if t == "metin":
+                return f"kip_rt_karakter({self._gen_expr(expr.target, env)}, {self._gen_expr(expr.index, env)})"
+            return f"({self._gen_expr(expr.target, env)}).veri[{self._gen_expr(expr.index, env)}]"
         if isinstance(expr, UnaryExpr):
             return f"({expr.op}{self._gen_expr(expr.operand, env)})"
         if isinstance(expr, BinaryExpr):
@@ -283,11 +548,38 @@ class CCodeGenerator:
             rt = self._infer_type(expr.right, env)
             left_c = self._gen_expr(expr.left, env)
             right_c = self._gen_expr(expr.right, env)
-            if lt == "metin" and rt == "metin" and expr.op in ("==", "!="):
-                cmp_op = "==" if expr.op == "==" else "!="
-                return f"(strcmp({left_c}, {right_c}) {cmp_op} 0)"
+            if lt == "metin" and rt == "metin":
+                if expr.op == "+":
+                    return f"kip_rt_birlestir({left_c}, {right_c})"
+                if expr.op in ("==", "!="):
+                    cmp_op = "==" if expr.op == "==" else "!="
+                    return f"(strcmp({left_c}, {right_c}) {cmp_op} 0)"
             return f"({left_c} {expr.op} {right_c})"
         if isinstance(expr, CallExpr):
+            if expr.callee == "uzunluk":
+                t = self._infer_type(expr.args[0], env)
+                arg_c = self._gen_expr(expr.args[0], env)
+                if t == "metin":
+                    return f"((int64_t)strlen({arg_c}))"
+                if is_array_type(t):
+                    return f"(({arg_c}).uzunluk)"
+                raise CodeGenError(f"'uzunluk' '{t}' tipini desteklemiyor")
+            if expr.callee == "karakter":
+                return f"kip_rt_karakter({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
+            if expr.callee == "alt_metin":
+                return f"kip_rt_alt_metin({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)}, {self._gen_expr(expr.args[2], env)})"
+            if expr.callee == "metin_birlestir":
+                return f"kip_rt_birlestir({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
+            if expr.callee == "tam_metne":
+                return f"kip_rt_tam_metne({self._gen_expr(expr.args[0], env)})"
+            if expr.callee == "dosya_oku":
+                return f"kip_rt_dosya_oku({self._gen_expr(expr.args[0], env)})"
+            if expr.callee == "dosya_yaz":
+                return f"kip_rt_dosya_yaz({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
+            if expr.callee == "arguman_sayisi":
+                return "kip_rt_arguman_sayisi()"
+            if expr.callee == "arguman":
+                return f"kip_rt_arguman({self._gen_expr(expr.args[0], env)})"
             if expr.callee not in self.fn_return_types:
                 raise CodeGenError(f"Tanımsız işlev: '{expr.callee}'")
             args_c = ", ".join(self._gen_expr(a, env) for a in expr.args)
