@@ -12,6 +12,9 @@ KEYWORDS = {
     "eğer": "EGER",
     "değilse": "DEGILSE",
     "iken": "IKEN",
+    "için": "ICIN",
+    "kır": "KIR",
+    "devam": "DEVAM",
     "döndür": "DONDUR",
     "doğru": "DOGRU",
     "yanlış": "YANLIS",
@@ -75,6 +78,7 @@ def tokenize(source: str) -> List[Token]:
         two = source[i : i + 2]
         two_map = {
             "->": "ARROW",
+            "..": "DOTDOT",
             "==": "EQ",
             "!=": "NEQ",
             "<=": "LTE",

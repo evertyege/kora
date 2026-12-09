@@ -1,0 +1,28 @@
+// Kora Standart Kütüphanesi — Dizi yardımcıları
+
+işlev dizi_toplam(sayilar: dizi[tam]) -> tam {
+    değişken toplam = 0
+    için i = 0 .. uzunluk(sayilar) {
+        toplam = toplam + sayilar[i]
+    }
+    döndür toplam
+}
+
+işlev dizi_en_buyuk(sayilar: dizi[tam]) -> tam {
+    değişken en_b = sayilar[0]
+    için i = 1 .. uzunluk(sayilar) {
+        eğer sayilar[i] > en_b {
+            en_b = sayilar[i]
+        }
+    }
+    döndür en_b
+}
+
+işlev dizi_icerir_mi(sayilar: dizi[tam], hedef: tam) -> mantık {
+    için i = 0 .. uzunluk(sayilar) {
+        eğer sayilar[i] == hedef {
+            döndür doğru
+        }
+    }
+    döndür yanlış
+}

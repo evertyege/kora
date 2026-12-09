@@ -1,0 +1,24 @@
+// Asal sayılar ve dizi standart kütüphanesi örneği
+içe_aktar "../kutuphane/dizi.kora"
+
+işlev asal_mi(n: tam) -> mantık {
+    eğer n < 2 { döndür yanlış }
+    için bolen = 2 .. n {
+        eğer bolen * bolen > n { kır }
+        eğer (n % bolen) == 0 { döndür yanlış }
+    }
+    döndür doğru
+}
+
+işlev ana() -> tam {
+    değişken asallar: dizi[tam] = []
+    için x = 2 .. 30 {
+        eğer değil asal_mi(x) { devam }
+        ekle(asallar, x)
+    }
+    yazdır("Asal adedi:", uzunluk(asallar))
+    yazdır("Toplam:", dizi_toplam(asallar))
+    yazdır("En büyük:", dizi_en_buyuk(asallar))
+    yazdır("17 asal mı:", dizi_icerir_mi(asallar, 17))
+    döndür 0
+}

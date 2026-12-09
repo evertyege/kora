@@ -76,6 +76,24 @@ class WhileStmt(Stmt):
 
 
 @dataclass
+class ForRangeStmt(Stmt):
+    var_name: str
+    start: "Expr"
+    end: "Expr"
+    body: List[Stmt]
+
+
+@dataclass
+class BreakStmt(Stmt):
+    pass
+
+
+@dataclass
+class ContinueStmt(Stmt):
+    pass
+
+
+@dataclass
 class ReturnStmt(Stmt):
     value: Optional["Expr"]
 
@@ -292,6 +310,24 @@ class Parser:
             cond = self._parse_expr()
             body = self._parse_block()
             return WhileStmt(cond, body)
+
+        if tok.kind == "ICIN":
+            self._advance()
+            var_name = self._expect("IDENT", "Döngü değişkeni adı bekleniyordu").value
+            self._expect("ASSIGN", "'=' bekleniyordu")
+            start_expr = self._parse_expr()
+            self._expect("DOTDOT", "'..' aralık operatörü bekleniyordu")
+            end_expr = self._parse_expr()
+            body = self._parse_block()
+            return ForRangeStmt(var_name, start_expr, end_expr, body)
+
+        if tok.kind == "KIR":
+            self._advance()
+            return BreakStmt()
+
+        if tok.kind == "DEVAM":
+            self._advance()
+            return ContinueStmt()
 
         if tok.kind == "DONDUR":
             self._advance()

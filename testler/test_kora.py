@@ -60,6 +60,29 @@ class KoraCompilerTests(unittest.TestCase):
             ["2^10 = 1024", "EBOB(48, 18) = 6", "İçerir mi: doğru", "*****"],
         )
 
+    def test_prime_sieve_and_array_stdlib(self) -> None:
+        out = self._compile_file_and_run(ROOT / "ornekler" / "asal_sayilar.kora")
+        self.assertEqual(
+            out.splitlines(),
+            ["Asal adedi: 10", "Toplam: 129", "En büyük: 29", "17 asal mı: doğru"],
+        )
+
+    def test_for_range_break_continue_and_conversion(self) -> None:
+        src = """
+işlev ana() -> tam {
+    değişken top = 0
+    için i = 0 .. 10 {
+        eğer i == 2 { devam }
+        eğer i == 5 { kır }
+        top = top + i
+    }
+    değişken sayi = metin_tam_sayiya("42") + 8
+    yazdır(top, sayi)
+    döndür 0
+}
+"""
+        self.assertEqual(self._compile_and_run(src), "8 50")
+
     def test_string_equality_and_bool(self) -> None:
         src = """
 işlev ana() -> tam {

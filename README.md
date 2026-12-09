@@ -47,6 +47,9 @@ python -m bootstrap.cli calistir ornekler/merhaba.kora
 # Çok dosyalı modül örneğini çalıştır / Run multi-file module example
 python -m bootstrap.cli calistir ornekler/modul_ornegi.kora
 
+# Etkileşimli Kora kabuğu (REPL) / Interactive REPL shell
+python -m bootstrap.cli kabuk
+
 # Çalıştırılabilir dosya üret / Build native binary
 python -m bootstrap.cli derle ornekler/fibonacci.kora -o fib
 
@@ -57,9 +60,9 @@ python -m bootstrap.cli c-uret ornekler/merhaba.kora -o merhaba.c
 ## Dil Özellikleri / Language Features
 
 - **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi), `yapı` (struct)
-- **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `değişken`, `eğer`, `değilse`, `iken`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
-- **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`) ve `metin.kora` (`icerir_mi`, `tekrarla`)
-- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
+- **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `değişken`, `eğer`, `değilse`, `iken`, `için`, `kır`, `devam`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
+- **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`), `metin.kora` (`icerir_mi`, `tekrarla`) ve `dizi.kora` (`dizi_toplam`, `dizi_en_buyuk`, `dizi_icerir_mi`)
+- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `metin_tam_sayiya`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
 - **Hata Raporlama:** Sözdizimi ve blok/parantez hatalarında Türkçe `Satır X, Sütun Y` konum bildirimi
 - **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür
 

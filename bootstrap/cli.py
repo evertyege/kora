@@ -70,6 +70,35 @@ def build_executable(kora_path: Path, output_path: Path, emit_c_only: bool = Fal
     return output_path
 
 
+def run_repl() -> int:
+    """Interactive Kora REPL that compiles and executes statements via C99."""
+    print("Kora Etkileşimli Kabuk (çıkmak için 'çıkış' yazın)")
+    history: list[str] = []
+    suffix = ".exe" if os.name == "nt" else ""
+    while True:
+        try:
+            line = input("kora> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not line:
+            continue
+        if line in ("çıkış", "cikis", "exit", "quit"):
+            return 0
+        history.append(line)
+        snippet = "işlev ana() -> tam {\n" + "\n".join(history) + "\n    döndür 0\n}\n"
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                src = Path(tmpdir) / "repl.kora"
+                exe = Path(tmpdir) / f"repl{suffix}"
+                src.write_text(snippet, encoding="utf-8")
+                build_executable(src, exe, emit_c_only=False)
+                subprocess.run([str(exe)])
+        except (LexerError, ParseError, CodeGenError, RuntimeError) as exc:
+            history.pop()
+            print(f"Hata: {exc}", file=sys.stderr)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="kora",
@@ -88,7 +117,11 @@ def main(argv=None) -> int:
     p_run = sub.add_parser("calistir", help="Kora dosyasını derle ve hemen çalıştır")
     p_run.add_argument("dosya", type=Path)
 
+    sub.add_parser("kabuk", help="Etkileşimli Kora kabuğunu (REPL) başlat")
+
     args = parser.parse_args(argv)
+    if args.command == "kabuk":
+        return run_repl()
     src_path: Path = args.dosya
     if not src_path.exists():
         print(f"Hata: '{src_path}' dosyası bulunamadı.", file=sys.stderr)

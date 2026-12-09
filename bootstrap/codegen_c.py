@@ -7,11 +7,14 @@ from .parser import (
     AssignStmt,
     BinaryExpr,
     BoolLit,
+    BreakStmt,
     CallExpr,
+    ContinueStmt,
     Expr,
     ExprStmt,
     FieldExpr,
     FloatLit,
+    ForRangeStmt,
     FunctionDecl,
     IfStmt,
     IndexExpr,
@@ -46,6 +49,7 @@ BUILTIN_FN_RETURNS = {
     "alt_metin": "metin",
     "metin_birlestir": "metin",
     "tam_metne": "metin",
+    "metin_tam_sayiya": "tam",
     "dosya_oku": "metin",
     "dosya_yaz": "mantık",
     "arguman_sayisi": "tam",
@@ -179,6 +183,10 @@ class CCodeGenerator:
                     self._scan_stmts_for_arrays(stmt.else_body, dict(env))
             elif isinstance(stmt, WhileStmt):
                 self._scan_stmts_for_arrays(stmt.body, dict(env))
+            elif isinstance(stmt, ForRangeStmt):
+                sub_env = dict(env)
+                sub_env[stmt.var_name] = "tam"
+                self._scan_stmts_for_arrays(stmt.body, sub_env)
 
     def _emit_runtime_helpers(self) -> None:
         self._emit("static int kip_argc = 0;")
@@ -222,6 +230,10 @@ class CCodeGenerator:
         self._emit("    char* buf = (char*)malloc(32);")
         self._emit('    snprintf(buf, 32, "%lld", (long long)n);')
         self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
+        self._emit("static int64_t kip_rt_metin_tam_sayiya(const char* s) {")
+        self._emit("    return (int64_t)strtoll(s, NULL, 10);")
         self._emit("}")
         self._emit("")
         self._emit("static const char* kip_rt_dosya_oku(const char* yol) {")
@@ -464,6 +476,30 @@ class CCodeGenerator:
             self._emit("}")
             return
 
+        if isinstance(stmt, ForRangeStmt):
+            start_c = self._gen_expr(stmt.start, env)
+            end_c = self._gen_expr(stmt.end, env)
+            v_c = mangle(stmt.var_name)
+            end_tmp = self._next_tmp()
+            self._emit(f"int64_t {end_tmp} = {end_c};")
+            self._emit(f"for (int64_t {v_c} = {start_c}; {v_c} < {end_tmp}; {v_c}++) {{")
+            self.indent += 1
+            loop_env = dict(env)
+            loop_env[stmt.var_name] = "tam"
+            for s in stmt.body:
+                self._gen_stmt(s, loop_env, is_main)
+            self.indent -= 1
+            self._emit("}")
+            return
+
+        if isinstance(stmt, BreakStmt):
+            self._emit("break;")
+            return
+
+        if isinstance(stmt, ContinueStmt):
+            self._emit("continue;")
+            return
+
         if isinstance(stmt, ReturnStmt):
             if stmt.value is None:
                 self._emit("return 0;" if is_main else "return;")
@@ -596,6 +632,8 @@ class CCodeGenerator:
                 return f"kip_rt_birlestir({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
             if expr.callee == "tam_metne":
                 return f"kip_rt_tam_metne({self._gen_expr(expr.args[0], env)})"
+            if expr.callee == "metin_tam_sayiya":
+                return f"kip_rt_metin_tam_sayiya({self._gen_expr(expr.args[0], env)})"
             if expr.callee == "dosya_oku":
                 return f"kip_rt_dosya_oku({self._gen_expr(expr.args[0], env)})"
             if expr.callee == "dosya_yaz":
