@@ -41,6 +41,7 @@ BUILTIN_TYPE_MAP = {
 BUILTIN_FN_RETURNS = {
     "yazdır": "hiç",
     "uzunluk": "tam",
+    "bayt_kodu": "tam",
     "karakter": "metin",
     "alt_metin": "metin",
     "metin_birlestir": "metin",
@@ -191,6 +192,12 @@ class CCodeGenerator:
         self._emit("    return buf;")
         self._emit("}")
         self._emit("")
+        self._emit("static int64_t kip_rt_bayt_kodu(const char* s, int64_t i) {")
+        self._emit("    int64_t len = (int64_t)strlen(s);")
+        self._emit("    if (i < 0 || i >= len) return -1;")
+        self._emit("    return (int64_t)(unsigned char)s[i];")
+        self._emit("}")
+        self._emit("")
         self._emit("static const char* kip_rt_karakter(const char* s, int64_t i) {")
         self._emit("    int64_t len = (int64_t)strlen(s);")
         self._emit('    if (i < 0 || i >= len) return "";')
@@ -262,18 +269,10 @@ class CCodeGenerator:
 
         self._emit_runtime_helpers()
 
-        # Struct definitions
-        for s in self.program.structs:
-            self._emit("typedef struct {")
-            self.indent += 1
-            for f in s.fields:
-                self._emit(f"{self._c_type(f.type_name)} {mangle(f.name)};")
-            self.indent -= 1
-            self._emit(f"}} {mangle(s.name)};")
-            self._emit("")
-
-        # Dynamic array types & helpers
+        # Dynamic array types for builtin element types (before structs)
         for elem_type in self.array_elem_types:
+            if elem_type in self.structs:
+                continue
             c_elem = self._c_type(elem_type)
             arr_t = array_c_name(elem_type)
             self._emit(f"typedef struct {{ {c_elem}* veri; int64_t uzunluk; int64_t kapasite; }} {arr_t};")
@@ -286,6 +285,29 @@ class CCodeGenerator:
             self._emit("    d->veri[d->uzunluk++] = val;")
             self._emit("}")
             self._emit("")
+
+        # Struct definitions (emit array[Struct] right after each struct if used)
+        for s in self.program.structs:
+            self._emit("typedef struct {")
+            self.indent += 1
+            for f in s.fields:
+                self._emit(f"{self._c_type(f.type_name)} {mangle(f.name)};")
+            self.indent -= 1
+            self._emit(f"}} {mangle(s.name)};")
+            self._emit("")
+            if s.name in self._seen_array_elems:
+                c_elem = self._c_type(s.name)
+                arr_t = array_c_name(s.name)
+                self._emit(f"typedef struct {{ {c_elem}* veri; int64_t uzunluk; int64_t kapasite; }} {arr_t};")
+                self._emit(f"static void {arr_t}_ekle({arr_t}* d, {c_elem} val) {{")
+                self._emit("    if (d->uzunluk >= d->kapasite) {")
+                self._emit("        int64_t yeni = d->kapasite == 0 ? 4 : d->kapasite * 2;")
+                self._emit(f"        d->veri = ({c_elem}*)realloc(d->veri, (size_t)yeni * sizeof({c_elem}));")
+                self._emit("        d->kapasite = yeni;")
+                self._emit("    }")
+                self._emit("    d->veri[d->uzunluk++] = val;")
+                self._emit("}")
+                self._emit("")
 
         # Forward declarations
         for fn in self.program.functions:
@@ -564,6 +586,8 @@ class CCodeGenerator:
                 if is_array_type(t):
                     return f"(({arg_c}).uzunluk)"
                 raise CodeGenError(f"'uzunluk' '{t}' tipini desteklemiyor")
+            if expr.callee == "bayt_kodu":
+                return f"kip_rt_bayt_kodu({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
             if expr.callee == "karakter":
                 return f"kip_rt_karakter({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
             if expr.callee == "alt_metin":

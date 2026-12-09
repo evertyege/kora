@@ -54,8 +54,8 @@ python -m bootstrap.cli c-uret ornekler/merhaba.kip -o merhaba.c
 
 - [x] **Aşama 0 (Bootstrap):** Python ile Lexer, Recursive-Descent Parser ve C99 Kod Üreteci (`gcc` backend)
 - [x] **Aşama 0.5 (Sistem & Veri Yapıları):** `yapı` (struct), `dizi` (array), dosya G/Ç (`dosya_oku`, `dosya_yaz`), komut satırı argümanları ve metin işleme yerleşikleri
-- [ ] **Aşama 1 (Kip ile Kip Derleyicisi):** Derleyicinin kendisinin `.kip` ile yazılması (`derleyici/ana.kip`) ve Aşama 0 ile `kip1` ikilisinin üretilmesi
-- [ ] **Aşama 2 (Fixpoint Doğrulaması):** `kip1` → `kip2` → `kip3` derlemelerinin birebir aynı C99 çıktısı üretmesi
+- [x] **Aşama 1 (Kip ile Kip Derleyicisi):** Derleyicinin kendisinin `.kip` ile yazılması ([derleyici/kip_derleyici.kip](derleyici/kip_derleyici.kip)) ve Aşama 0 ile `kip1` ikilisinin üretilmesi
+- [x] **Aşama 2 (Fixpoint Doğrulaması):** `kip1` → `kip2` → `kip3` derlemelerinin birebir aynı C99 çıktısı üretmesi (CI üzerinde her commit'te otomatik doğrulanır)
 
 ## Testler / Tests
 

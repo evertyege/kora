@@ -100,6 +100,40 @@ işlev ana() -> tam {{
 """
             self.assertEqual(self._compile_and_run(src), "doğru Merhaba M 12")
 
+    def test_self_hosting_fixpoint(self) -> None:
+        """Stage 1 (kip1) -> Stage 2 (kip2) -> Stage 3 (kip3) must reach a byte-for-byte C99 fixpoint."""
+        suffix = ".exe" if os.name == "nt" else ""
+        compiler_src = ROOT / "derleyici" / "kip_derleyici.kip"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            kip1 = tmp / f"kip1{suffix}"
+            kip2_c = tmp / "kip2.c"
+            kip2 = tmp / f"kip2{suffix}"
+            kip3_c = tmp / "kip3.c"
+
+            build_executable(compiler_src, kip1)
+
+            res1 = subprocess.run([str(kip1), str(compiler_src), str(kip2_c)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res1.returncode, 0, msg=res1.stderr)
+
+            cc = subprocess.run(["gcc", "-std=c99", "-O2", str(kip2_c), "-o", str(kip2)], capture_output=True, text=True)
+            self.assertEqual(cc.returncode, 0, msg=cc.stderr)
+
+            res2 = subprocess.run([str(kip2), str(compiler_src), str(kip3_c)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res2.returncode, 0, msg=res2.stderr)
+
+            self.assertEqual(kip2_c.read_bytes(), kip3_c.read_bytes())
+
+            sample_c = tmp / "sample.c"
+            sample_exe = tmp / f"sample{suffix}"
+            res3 = subprocess.run([str(kip2), str(ROOT / "ornekler" / "yapi_ve_dizi.kip"), str(sample_c)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res3.returncode, 0, msg=res3.stderr)
+            cc2 = subprocess.run(["gcc", "-std=c99", "-O2", str(sample_c), "-o", str(sample_exe)], capture_output=True, text=True)
+            self.assertEqual(cc2.returncode, 0, msg=cc2.stderr)
+            run_sample = subprocess.run([str(sample_exe)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(run_sample.returncode, 0)
+            self.assertEqual(run_sample.stdout.strip().splitlines(), ["Ege -> 95", "Deniz -> 88"])
+
 
 if __name__ == "__main__":
     unittest.main()
