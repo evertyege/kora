@@ -1,0 +1,9 @@
+// İlk Kip programı
+işlev selamla(isim: metin) -> hiç {
+    yazdır("Merhaba,", isim)
+}
+
+işlev ana() -> tam {
+    selamla("Dünya!")
+    döndür 0
+}

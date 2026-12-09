@@ -1,0 +1,21 @@
+// Koşullar, mantık operatörleri ve Türkçe tanımlayıcılar
+işlev çift_mi(sayı: tam) -> mantık {
+    döndür (sayı % 2) == 0
+}
+
+işlev ana() -> tam {
+    değişken sayaç = 1
+    değişken toplam = 0
+
+    iken sayaç <= 6 {
+        eğer çift_mi(sayaç) ve sayaç > 0 {
+            toplam = toplam + sayaç
+        } değilse {
+            yazdır("Tek:", sayaç)
+        }
+        sayaç = sayaç + 1
+    }
+
+    yazdır("Çiftlerin toplamı:", toplam)
+    döndür 0
+}

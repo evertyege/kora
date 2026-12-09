@@ -1,0 +1,16 @@
+// Özyinelemeli Fibonacci hesabı
+işlev fib(n: tam) -> tam {
+    eğer n <= 1 {
+        döndür n
+    }
+    döndür fib(n - 1) + fib(n - 2)
+}
+
+işlev ana() -> tam {
+    değişken i = 0
+    iken i <= 10 {
+        yazdır("fib(", i, ") =", fib(i))
+        i = i + 1
+    }
+    döndür 0
+}
