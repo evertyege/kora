@@ -50,7 +50,16 @@ BUILTIN_FN_RETURNS = {
     "metin_birlestir": "metin",
     "tam_metne": "metin",
     "metin_tam_sayiya": "tam",
+    "metin_ondaliga": "ondalık",
+    "ondalik_metne": "metin",
+    "karekok": "ondalık",
+    "sin": "ondalık",
+    "cos": "ondalık",
+    "tavan": "ondalık",
+    "taban": "ondalık",
+    "bol": "dizi[metin]",
     "dosya_oku": "metin",
+    "dosya_bayt_oku": "dizi[tam]",
     "dosya_yaz": "mantık",
     "arguman_sayisi": "tam",
     "arguman": "metin",
@@ -172,11 +181,14 @@ class CCodeGenerator:
 
     def _scan_stmts_for_arrays(self, stmts: List[Stmt], env: Dict[str, str]) -> None:
         for stmt in stmts:
-            if isinstance(stmt, VarDecl):
+            if isinstance(stmt, ExprStmt):
+                self._scan_expr_for_arrays(stmt.expr)
+            elif isinstance(stmt, VarDecl):
                 t = stmt.type_name or self._infer_type(stmt.value, env)
                 env[stmt.name] = t
                 if is_array_type(t):
                     self._register_array_type(array_elem_type(t))
+                self._scan_expr_for_arrays(stmt.value)
             elif isinstance(stmt, IfStmt):
                 self._scan_stmts_for_arrays(stmt.then_body, dict(env))
                 if stmt.else_body:
@@ -187,6 +199,23 @@ class CCodeGenerator:
                 sub_env = dict(env)
                 sub_env[stmt.var_name] = "tam"
                 self._scan_stmts_for_arrays(stmt.body, sub_env)
+
+    def _scan_expr_for_arrays(self, expr: Expr) -> None:
+        if isinstance(expr, CallExpr):
+            if expr.callee == "bol":
+                self._register_array_type("metin")
+            elif expr.callee == "dosya_bayt_oku":
+                self._register_array_type("tam")
+            for a in expr.args:
+                self._scan_expr_for_arrays(a)
+        elif isinstance(expr, BinaryExpr):
+            self._scan_expr_for_arrays(expr.left)
+            self._scan_expr_for_arrays(expr.right)
+        elif isinstance(expr, UnaryExpr):
+            self._scan_expr_for_arrays(expr.operand)
+        elif isinstance(expr, IndexExpr):
+            self._scan_expr_for_arrays(expr.target)
+            self._scan_expr_for_arrays(expr.index)
 
     def _emit_runtime_helpers(self) -> None:
         self._emit("static int kip_argc = 0;")
@@ -236,6 +265,18 @@ class CCodeGenerator:
         self._emit("    return (int64_t)strtoll(s, NULL, 10);")
         self._emit("}")
         self._emit("")
+        self._emit("static double kip_rt_metin_ondaliga(const char* s) {")
+        self._emit("    return strtod(s, NULL);")
+        self._emit("}")
+        self._emit("")
+        self._emit("static const char* kip_rt_ondalik_metne(double x, int64_t basamak) {")
+        self._emit("    if (basamak < 0) basamak = 0;")
+        self._emit("    if (basamak > 15) basamak = 15;")
+        self._emit("    char* buf = (char*)malloc(64);")
+        self._emit('    snprintf(buf, 64, "%.*f", (int)basamak, x);')
+        self._emit("    return buf;")
+        self._emit("}")
+        self._emit("")
         self._emit("static const char* kip_rt_dosya_oku(const char* yol) {")
         self._emit('    FILE* f = fopen(yol, "rb");')
         self._emit('    if (!f) return "";')
@@ -274,6 +315,7 @@ class CCodeGenerator:
         self._emit("#include <stdint.h>")
         self._emit("#include <stdbool.h>")
         self._emit("#include <string.h>")
+        self._emit("#include <math.h>")
         self._emit("#ifdef _WIN32")
         self._emit("#include <windows.h>")
         self._emit("#endif")
@@ -297,6 +339,46 @@ class CCodeGenerator:
             self._emit("    d->veri[d->uzunluk++] = val;")
             self._emit("}")
             self._emit("")
+            if elem_type == "metin":
+                self._emit("static kip_dizi_kip_metin kip_rt_bol(const char* s, const char* ayrac) {")
+                self._emit("    kip_dizi_kip_metin d = {NULL, 0, 0};")
+                self._emit("    size_t alen = strlen(ayrac);")
+                self._emit('    if (alen == 0) { kip_dizi_kip_metin_ekle(&d, s); return d; }')
+                self._emit("    const char* p = s;")
+                self._emit("    while (1) {")
+                self._emit("        const char* found = strstr(p, ayrac);")
+                self._emit("        if (!found) {")
+                self._emit("            size_t rem = strlen(p);")
+                self._emit("            char* part = (char*)malloc(rem + 1);")
+                self._emit("            memcpy(part, p, rem + 1);")
+                self._emit("            kip_dizi_kip_metin_ekle(&d, part);")
+                self._emit("            break;")
+                self._emit("        }")
+                self._emit("        size_t len = (size_t)(found - p);")
+                self._emit("        char* part = (char*)malloc(len + 1);")
+                self._emit("        memcpy(part, p, len); part[len] = '\\0';")
+                self._emit("        kip_dizi_kip_metin_ekle(&d, part);")
+                self._emit("        p = found + alen;")
+                self._emit("    }")
+                self._emit("    return d;")
+                self._emit("}")
+                self._emit("")
+            elif elem_type == "tam":
+                self._emit("static kip_dizi_kip_tam kip_rt_dosya_bayt_oku(const char* yol) {")
+                self._emit("    kip_dizi_kip_tam d = {NULL, 0, 0};")
+                self._emit('    FILE* f = fopen(yol, "rb");')
+                self._emit("    if (!f) return d;")
+                self._emit("    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);")
+                self._emit("    if (sz > 0) {")
+                self._emit("        unsigned char* raw = (unsigned char*)malloc((size_t)sz);")
+                self._emit("        size_t rd = fread(raw, 1, (size_t)sz, f);")
+                self._emit("        for (size_t i = 0; i < rd; i++) kip_dizi_kip_tam_ekle(&d, (int64_t)raw[i]);")
+                self._emit("        free(raw);")
+                self._emit("    }")
+                self._emit("    fclose(f);")
+                self._emit("    return d;")
+                self._emit("}")
+                self._emit("")
 
         # Struct definitions (emit array[Struct] right after each struct if used)
         for s in self.program.structs:
@@ -634,6 +716,24 @@ class CCodeGenerator:
                 return f"kip_rt_tam_metne({self._gen_expr(expr.args[0], env)})"
             if expr.callee == "metin_tam_sayiya":
                 return f"kip_rt_metin_tam_sayiya({self._gen_expr(expr.args[0], env)})"
+            if expr.callee == "metin_ondaliga":
+                return f"kip_rt_metin_ondaliga({self._gen_expr(expr.args[0], env)})"
+            if expr.callee == "ondalik_metne":
+                return f"kip_rt_ondalik_metne({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
+            if expr.callee == "karekok":
+                return f"sqrt((double)({self._gen_expr(expr.args[0], env)}))"
+            if expr.callee == "sin":
+                return f"sin((double)({self._gen_expr(expr.args[0], env)}))"
+            if expr.callee == "cos":
+                return f"cos((double)({self._gen_expr(expr.args[0], env)}))"
+            if expr.callee == "tavan":
+                return f"ceil((double)({self._gen_expr(expr.args[0], env)}))"
+            if expr.callee == "taban":
+                return f"floor((double)({self._gen_expr(expr.args[0], env)}))"
+            if expr.callee == "bol":
+                return f"kip_rt_bol({self._gen_expr(expr.args[0], env)}, {self._gen_expr(expr.args[1], env)})"
+            if expr.callee == "dosya_bayt_oku":
+                return f"kip_rt_dosya_bayt_oku({self._gen_expr(expr.args[0], env)})"
             if expr.callee == "dosya_oku":
                 return f"kip_rt_dosya_oku({self._gen_expr(expr.args[0], env)})"
             if expr.callee == "dosya_yaz":

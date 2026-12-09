@@ -199,11 +199,25 @@ işlev tokenle(kaynak: metin) -> dizi[Token] {
         } değilse eğer rakam_mi(b) {
             değişken bas = i
             değişken bas_sutun = sutun
+            değişken ondalik_mi = yanlış
             iken i < n ve rakam_mi(bayt_kodu(kaynak, i)) {
                 i = i + 1
                 sutun = sutun + 1
             }
-            ekle(tokenlar, Token { tur: "INT", deger: alt_metin(kaynak, bas, i), satir: satir, sutun: bas_sutun })
+            eğer (i + 1) < n ve bayt_kodu(kaynak, i) == 46 ve rakam_mi(bayt_kodu(kaynak, i + 1)) {
+                ondalik_mi = doğru
+                i = i + 1
+                sutun = sutun + 1
+                iken i < n ve rakam_mi(bayt_kodu(kaynak, i)) {
+                    i = i + 1
+                    sutun = sutun + 1
+                }
+            }
+            eğer ondalik_mi {
+                ekle(tokenlar, Token { tur: "FLOAT", deger: alt_metin(kaynak, bas, i), satir: satir, sutun: bas_sutun })
+            } değilse {
+                ekle(tokenlar, Token { tur: "INT", deger: alt_metin(kaynak, bas, i), satir: satir, sutun: bas_sutun })
+            }
         } değilse eğer harf_mi(b) {
             değişken bas = i
             değişken bas_sutun = sutun
@@ -302,7 +316,10 @@ işlev yapi_alan_tipi(yapilar: dizi[YapiBilgi], yapi_ad: metin, alan_ad: metin) 
 işlev islev_donus_tipi(islevler: dizi[IslevBilgi], ad: metin) -> metin {
     eğer ad == "yazdır" veya ad == "ekle" { döndür "hiç" }
     eğer ad == "uzunluk" veya ad == "bayt_kodu" veya ad == "arguman_sayisi" veya ad == "metin_tam_sayiya" { döndür "tam" }
-    eğer ad == "karakter" veya ad == "alt_metin" veya ad == "metin_birlestir" veya ad == "tam_metne" veya ad == "dosya_oku" veya ad == "arguman" { döndür "metin" }
+    eğer ad == "metin_ondaliga" veya ad == "karekok" veya ad == "sin" veya ad == "cos" veya ad == "tavan" veya ad == "taban" { döndür "ondalık" }
+    eğer ad == "karakter" veya ad == "alt_metin" veya ad == "metin_birlestir" veya ad == "tam_metne" veya ad == "ondalik_metne" veya ad == "dosya_oku" veya ad == "arguman" { döndür "metin" }
+    eğer ad == "bol" { döndür "dizi[metin]" }
+    eğer ad == "dosya_bayt_oku" { döndür "dizi[tam]" }
     eğer ad == "dosya_yaz" { döndür "mantık" }
     değişken i = 0
     iken i < uzunluk(islevler) {
@@ -424,6 +441,8 @@ işlev terim_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], islev
         k = sag.konum
         eğer sol.tip == "metin" ve sag.tip == "metin" ve op == "+" {
             sol = IfadeSonuc { kod: "kip_rt_birlestir(" + sol.kod + ", " + sag.kod + ")", tip: "metin", konum: k }
+        } değilse eğer sol.tip == "ondalık" veya sag.tip == "ondalık" {
+            sol = IfadeSonuc { kod: "(" + sol.kod + " " + op + " " + sag.kod + ")", tip: "ondalık", konum: k }
         } değilse {
             sol = IfadeSonuc { kod: "(" + sol.kod + " " + op + " " + sag.kod + ")", tip: sol.tip, konum: k }
         }
@@ -439,7 +458,11 @@ işlev carpan_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], isle
         k = k + 1
         değişken sag = tekli_uret(tokenlar, k, yapilar, islevler, adlar, tipler)
         k = sag.konum
-        sol = IfadeSonuc { kod: "(" + sol.kod + " " + op + " " + sag.kod + ")", tip: sol.tip, konum: k }
+        eğer sol.tip == "ondalık" veya sag.tip == "ondalık" {
+            sol = IfadeSonuc { kod: "(" + sol.kod + " " + op + " " + sag.kod + ")", tip: "ondalık", konum: k }
+        } değilse {
+            sol = IfadeSonuc { kod: "(" + sol.kod + " " + op + " " + sag.kod + ")", tip: sol.tip, konum: k }
+        }
     }
     döndür sol
 }
@@ -482,6 +505,9 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
     değişken tok = tokenlar[k]
     eğer tok.tur == "INT" {
         döndür IfadeSonuc { kod: tok.deger + "LL", tip: "tam", konum: k + 1 }
+    }
+    eğer tok.tur == "FLOAT" {
+        döndür IfadeSonuc { kod: tok.deger, tip: "ondalık", konum: k + 1 }
     }
     eğer tok.tur == "STRING" {
         döndür IfadeSonuc { kod: c_kacisli_metin(tok.deger), tip: "metin", konum: k + 1 }
@@ -570,6 +596,33 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
             }
             eğer ad == "metin_tam_sayiya" {
                 döndür IfadeSonuc { kod: "kip_rt_metin_tam_sayiya(" + arg_kodlar[0] + ")", tip: "tam", konum: k }
+            }
+            eğer ad == "metin_ondaliga" {
+                döndür IfadeSonuc { kod: "kip_rt_metin_ondaliga(" + arg_kodlar[0] + ")", tip: "ondalık", konum: k }
+            }
+            eğer ad == "ondalik_metne" {
+                döndür IfadeSonuc { kod: "kip_rt_ondalik_metne(" + arg_kodlar[0] + ", " + arg_kodlar[1] + ")", tip: "metin", konum: k }
+            }
+            eğer ad == "karekok" {
+                döndür IfadeSonuc { kod: "sqrt((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "sin" {
+                döndür IfadeSonuc { kod: "sin((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "cos" {
+                döndür IfadeSonuc { kod: "cos((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "tavan" {
+                döndür IfadeSonuc { kod: "ceil((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "taban" {
+                döndür IfadeSonuc { kod: "floor((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "bol" {
+                döndür IfadeSonuc { kod: "kip_rt_bol(" + arg_kodlar[0] + ", " + arg_kodlar[1] + ")", tip: "dizi[metin]", konum: k }
+            }
+            eğer ad == "dosya_bayt_oku" {
+                döndür IfadeSonuc { kod: "kip_rt_dosya_bayt_oku(" + arg_kodlar[0] + ")", tip: "dizi[tam]", konum: k }
             }
             eğer ad == "dosya_oku" {
                 döndür IfadeSonuc { kod: "kip_rt_dosya_oku(" + arg_kodlar[0] + ")", tip: "metin", konum: k }
@@ -761,6 +814,9 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
                 eğer a.tip == "tam" {
                     fmt = fmt + "%lld"
                     args_c = args_c + ", (long long)(" + a.kod + ")"
+                } değilse eğer a.tip == "ondalık" {
+                    fmt = fmt + "%g"
+                    args_c = args_c + ", " + a.kod
                 } değilse eğer a.tip == "metin" {
                     fmt = fmt + "%s"
                     args_c = args_c + ", " + a.kod
@@ -804,7 +860,7 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
 // --- Ana Derleme Boru Hattı ---
 
 işlev runtime_yardimcilar_uret() -> metin {
-    değişken r = "#include <stdio.h>\n#include <stdlib.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif\n\n"
+    değişken r = "#include <stdio.h>\n#include <stdlib.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#include <math.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif\n\n"
     r = r + "static int kip_argc = 0;\nstatic char** kip_argv = NULL;\n\n"
     r = r + "static int64_t kip_rt_bayt_kodu(const char* s, int64_t i) {\n    int64_t len = (int64_t)strlen(s);\n    if (i < 0 || i >= len) return -1;\n    return (int64_t)(unsigned char)s[i];\n}\n\n"
     r = r + "static const char* kip_rt_birlestir(const char* a, const char* b) {\n    size_t la = strlen(a), lb = strlen(b);\n    char* buf = (char*)malloc(la + lb + 1);\n    memcpy(buf, a, la); memcpy(buf + la, b, lb + 1);\n    return buf;\n}\n\n"
@@ -812,6 +868,8 @@ işlev runtime_yardimcilar_uret() -> metin {
     r = r + "static const char* kip_rt_alt_metin(const char* s, int64_t bas, int64_t son) {\n    int64_t len = (int64_t)strlen(s);\n    if (bas < 0) bas = 0; if (son > len) son = len;\n    if (bas >= son) return \"\";\n    size_t n = (size_t)(son - bas);\n    char* buf = (char*)malloc(n + 1);\n    memcpy(buf, s + bas, n); buf[n] = '\\0';\n    return buf;\n}\n\n"
     r = r + "static const char* kip_rt_tam_metne(int64_t n) {\n    char* buf = (char*)malloc(32);\n    snprintf(buf, 32, \"%lld\", (long long)n);\n    return buf;\n}\n\n"
     r = r + "static int64_t kip_rt_metin_tam_sayiya(const char* s) {\n    return (int64_t)strtoll(s, NULL, 10);\n}\n\n"
+    r = r + "static double kip_rt_metin_ondaliga(const char* s) {\n    return strtod(s, NULL);\n}\n\n"
+    r = r + "static const char* kip_rt_ondalik_metne(double x, int64_t basamak) {\n    if (basamak < 0) basamak = 0; if (basamak > 15) basamak = 15;\n    char* buf = (char*)malloc(64);\n    snprintf(buf, 64, \"%.*f\", (int)basamak, x);\n    return buf;\n}\n\n"
     r = r + "static const char* kip_rt_dosya_oku(const char* yol) {\n    FILE* f = fopen(yol, \"rb\");\n    if (!f) return \"\";\n    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n    if (sz < 0) { fclose(f); return \"\"; }\n    char* buf = (char*)malloc((size_t)sz + 1);\n    size_t rd = fread(buf, 1, (size_t)sz, f); buf[rd] = '\\0';\n    fclose(f); return buf;\n}\n\n"
     r = r + "static bool kip_rt_dosya_yaz(const char* yol, const char* icerik) {\n    FILE* f = fopen(yol, \"wb\");\n    if (!f) return false;\n    size_t n = strlen(icerik); size_t wr = fwrite(icerik, 1, n, f);\n    fclose(f); return wr == n;\n}\n\n"
     r = r + "static int64_t kip_rt_arguman_sayisi(void) { return (int64_t)kip_argc; }\n"
@@ -950,6 +1008,23 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
             dizi_kod = dizi_kod + "        d->kapasite = yeni;\n"
             dizi_kod = dizi_kod + "    }\n"
             dizi_kod = dizi_kod + "    d->veri[d->uzunluk++] = val;\n}\n\n"
+            eğer el_t == "metin" {
+                dizi_kod = dizi_kod + "static kip_dizi_kip_metin kip_rt_bol(const char* s, const char* ayrac) {\n"
+                dizi_kod = dizi_kod + "    kip_dizi_kip_metin d = {NULL, 0, 0}; size_t alen = strlen(ayrac);\n"
+                dizi_kod = dizi_kod + "    if (alen == 0) { kip_dizi_kip_metin_ekle(&d, s); return d; }\n"
+                dizi_kod = dizi_kod + "    const char* p = s;\n"
+                dizi_kod = dizi_kod + "    while (1) {\n"
+                dizi_kod = dizi_kod + "        const char* found = strstr(p, ayrac);\n"
+                dizi_kod = dizi_kod + "        if (!found) { size_t rem = strlen(p); char* part = (char*)malloc(rem + 1); memcpy(part, p, rem + 1); kip_dizi_kip_metin_ekle(&d, part); break; }\n"
+                dizi_kod = dizi_kod + "        size_t len = (size_t)(found - p); char* part = (char*)malloc(len + 1); memcpy(part, p, len); part[len] = '\\0'; kip_dizi_kip_metin_ekle(&d, part); p = found + alen;\n"
+                dizi_kod = dizi_kod + "    }\n    return d;\n}\n\n"
+            } değilse eğer el_t == "tam" {
+                dizi_kod = dizi_kod + "static kip_dizi_kip_tam kip_rt_dosya_bayt_oku(const char* yol) {\n"
+                dizi_kod = dizi_kod + "    kip_dizi_kip_tam d = {NULL, 0, 0}; FILE* f = fopen(yol, \"rb\"); if (!f) return d;\n"
+                dizi_kod = dizi_kod + "    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n"
+                dizi_kod = dizi_kod + "    if (sz > 0) { unsigned char* raw = (unsigned char*)malloc((size_t)sz); size_t rd = fread(raw, 1, (size_t)sz, f); for (size_t i = 0; i < rd; i++) kip_dizi_kip_tam_ekle(&d, (int64_t)raw[i]); free(raw); }\n"
+                dizi_kod = dizi_kod + "    fclose(f); return d;\n}\n\n"
+            }
         }
         di = di + 1
     }

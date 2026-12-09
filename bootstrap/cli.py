@@ -63,7 +63,7 @@ def build_executable(kora_path: Path, output_path: Path, emit_c_only: bool = Fal
     with tempfile.TemporaryDirectory() as tmpdir:
         c_file = Path(tmpdir) / f"{kora_path.stem}.c"
         c_file.write_text(c_code, encoding="utf-8")
-        cmd = [cc, "-std=c99", "-O2", str(c_file), "-o", str(output_path)]
+        cmd = [cc, "-std=c99", "-O2", str(c_file), "-o", str(output_path), "-lm"]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"C derleme hatası:\n{res.stderr}")

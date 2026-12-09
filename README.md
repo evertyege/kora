@@ -62,7 +62,7 @@ python -m bootstrap.cli c-uret ornekler/merhaba.kora -o merhaba.c
 - **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi), `yapı` (struct)
 - **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `değişken`, `eğer`, `değilse`, `iken`, `için`, `kır`, `devam`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
 - **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`), `metin.kora` (`icerir_mi`, `tekrarla`) ve `dizi.kora` (`dizi_toplam`, `dizi_en_buyuk`, `dizi_icerir_mi`)
-- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `tam_metne`, `metin_tam_sayiya`, `dosya_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
+- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `bol`, `tam_metne`, `metin_tam_sayiya`, `metin_ondaliga`, `ondalik_metne`, `karekok`, `sin`, `cos`, `tavan`, `taban`, `dosya_oku`, `dosya_bayt_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
 - **Hata Raporlama:** Sözdizimi ve blok/parantez hatalarında Türkçe `Satır X, Sütun Y` konum bildirimi
 - **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür
 

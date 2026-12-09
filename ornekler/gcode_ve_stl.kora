@@ -1,0 +1,26 @@
+// 3D Baskı / Dilimleme (Slicing) yardımcıları:
+// ASCII STL vertex satırı ayrıştırma, matematik (karekok/cos/sin/tavan/taban) ve sabit basamaklı G-code üretimi
+
+işlev gcode_satiri(x: ondalık, y: ondalık, z: ondalık) -> metin {
+    döndür "G1 X" + ondalik_metne(x, 3) + " Y" + ondalik_metne(y, 3) + " Z" + ondalik_metne(z, 3)
+}
+
+işlev ana() -> tam {
+    // ASCII STL satırından koordinat okuma
+    değişken stl_satir = "vertex 12.500 4.250 0.200"
+    değişken parcalar = bol(stl_satir, " ")
+    değişken x = metin_ondaliga(parcalar[1])
+    değişken y = metin_ondaliga(parcalar[2])
+    değişken z = metin_ondaliga(parcalar[3])
+
+    // Çeper / mesafe ve katman hesabı
+    değişken hipotenus = karekok(x * x + y * y)
+    değişken katman_sayisi = tavan(1.25 / 0.20)
+    değişken alt_katman = taban(1.25 / 0.20)
+
+    yazdır(gcode_satiri(x, y, z))
+    yazdır("Hipotenüs:", ondalik_metne(hipotenus, 3))
+    yazdır("Katmanlar:", ondalik_metne(katman_sayisi, 0), ondalik_metne(alt_katman, 0))
+    yazdır("cos(0):", ondalik_metne(cos(0.0), 1), "sin(0):", ondalik_metne(sin(0.0), 1))
+    döndür 0
+}

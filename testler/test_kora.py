@@ -83,6 +83,32 @@ işlev ana() -> tam {
 """
         self.assertEqual(self._compile_and_run(src), "8 50")
 
+    def test_gcode_and_ascii_stl_example(self) -> None:
+        out = self._compile_file_and_run(ROOT / "ornekler" / "gcode_ve_stl.kora")
+        self.assertEqual(
+            out.splitlines(),
+            [
+                "G1 X12.500 Y4.250 Z0.200",
+                "Hipotenüs: 13.203",
+                "Katmanlar: 7 6",
+                "cos(0): 1.0 sin(0): 0.0",
+            ],
+        )
+
+    def test_binary_file_read_preserves_null_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bin_path = Path(tmpdir) / "binary_stl_mock.bin"
+            bin_path.write_bytes(b"\x00\x01\x00\xffKORA\x00\x2a")
+            target = bin_path.as_posix()
+            src = f"""
+işlev ana() -> tam {{
+    değişken baytlar = dosya_bayt_oku("{target}")
+    yazdır(uzunluk(baytlar), baytlar[0], baytlar[2], baytlar[3], baytlar[9])
+    döndür 0
+}}
+"""
+            self.assertEqual(self._compile_and_run(src), "10 0 0 255 42")
+
     def test_string_equality_and_bool(self) -> None:
         src = """
 işlev ana() -> tam {
@@ -151,27 +177,41 @@ işlev ana() -> tam {{
             res1 = subprocess.run([str(kora1), str(compiler_src), str(kora2_c)], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(res1.returncode, 0, msg=res1.stdout + res1.stderr)
 
-            cc = subprocess.run(["gcc", "-std=c99", "-O2", str(kora2_c), "-o", str(kora2)], capture_output=True, text=True)
+            cc = subprocess.run(["gcc", "-std=c99", "-O2", str(kora2_c), "-o", str(kora2), "-lm"], capture_output=True, text=True)
             self.assertEqual(cc.returncode, 0, msg=cc.stderr)
 
-            res2 = subprocess.run([str(kora2), str(compiler_src), str(kora3_c)], capture_output=True, text=True, encoding="utf-8")
+            res2 = subprocess.run([str(kora2), str(compiler_src), str(kip3_c := kora3_c)], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(res2.returncode, 0, msg=res2.stdout + res2.stderr)
 
             # Byte-for-byte fixpoint verification
-            self.assertEqual(kora2_c.read_bytes(), kora3_c.read_bytes())
+            self.assertEqual(kora2_c.read_bytes(), kip3_c.read_bytes())
 
             # Self-hosted kora2 compiles multi-file module example
             mod_c = tmp / "modul.c"
             mod_exe = tmp / f"modul{suffix}"
             res_mod = subprocess.run([str(kora2), str(ROOT / "ornekler" / "modul_ornegi.kora"), str(mod_c)], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(res_mod.returncode, 0, msg=res_mod.stdout + res_mod.stderr)
-            cc_mod = subprocess.run(["gcc", "-std=c99", "-O2", str(mod_c), "-o", str(mod_exe)], capture_output=True, text=True)
+            cc_mod = subprocess.run(["gcc", "-std=c99", "-O2", str(mod_c), "-o", str(mod_exe), "-lm"], capture_output=True, text=True)
             self.assertEqual(cc_mod.returncode, 0, msg=cc_mod.stderr)
             run_mod = subprocess.run([str(mod_exe)], capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(run_mod.returncode, 0)
             self.assertEqual(
                 run_mod.stdout.strip().splitlines(),
                 ["2^10 = 1024", "EBOB(48, 18) = 6", "İçerir mi: doğru", "*****"],
+            )
+
+            # Self-hosted kora2 compiles G-code & ASCII STL example with math + split + float formatting
+            gc_c = tmp / "gcode.c"
+            gc_exe = tmp / f"gcode{suffix}"
+            res_gc = subprocess.run([str(kora2), str(ROOT / "ornekler" / "gcode_ve_stl.kora"), str(gc_c)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res_gc.returncode, 0, msg=res_gc.stdout + res_gc.stderr)
+            cc_gc = subprocess.run(["gcc", "-std=c99", "-O2", str(gc_c), "-o", str(gc_exe), "-lm"], capture_output=True, text=True)
+            self.assertEqual(cc_gc.returncode, 0, msg=cc_gc.stderr)
+            run_gc = subprocess.run([str(gc_exe)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(run_gc.returncode, 0)
+            self.assertEqual(
+                run_gc.stdout.strip().splitlines(),
+                ["G1 X12.500 Y4.250 Z0.200", "Hipotenüs: 13.203", "Katmanlar: 7 6", "cos(0): 1.0 sin(0): 0.0"],
             )
 
             # Self-hosted kora2 reports line/column on syntax error
