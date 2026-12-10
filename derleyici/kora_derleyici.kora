@@ -19,7 +19,8 @@ yapı YapiBilgi {
 
 yapı IslevBilgi {
     ad: metin,
-    donus_tipi: metin
+    donus_tipi: metin,
+    param_tipleri: dizi[metin]
 }
 
 yapı IfadeSonuc {
@@ -55,6 +56,7 @@ işlev anahtar_kelime_turu(kelime: metin) -> metin {
     eğer kelime == "işlev" { döndür "ISLEV" }
     eğer kelime == "yapı" { döndür "YAPI" }
     eğer kelime == "içe_aktar" { döndür "ICE_AKTAR" }
+    eğer kelime == "sabit" { döndür "SABIT" }
     eğer kelime == "değişken" { döndür "DEGISKEN" }
     eğer kelime == "eğer" { döndür "EGER" }
     eğer kelime == "değilse" { döndür "DEGILSE" }
@@ -282,7 +284,7 @@ işlev c_tipi(kip_tip: metin) -> metin {
     eğer kip_tip == "mantık" { döndür "bool" }
     eğer kip_tip == "hiç" { döndür "void" }
     eğer dizi_tipi_mi(kip_tip) {
-        döndür dizi_c_adi(dizi_eleman_tipi(kip_tip))
+        döndür dizi_c_adi(dizi_eleman_tipi(kip_tip)) + "*"
     }
     döndür mangle(kip_tip)
 }
@@ -315,12 +317,13 @@ işlev yapi_alan_tipi(yapilar: dizi[YapiBilgi], yapi_ad: metin, alan_ad: metin) 
 
 işlev islev_donus_tipi(islevler: dizi[IslevBilgi], ad: metin) -> metin {
     eğer ad == "yazdır" veya ad == "ekle" { döndür "hiç" }
-    eğer ad == "uzunluk" veya ad == "bayt_kodu" veya ad == "arguman_sayisi" veya ad == "metin_tam_sayiya" { döndür "tam" }
-    eğer ad == "metin_ondaliga" veya ad == "karekok" veya ad == "sin" veya ad == "cos" veya ad == "tavan" veya ad == "taban" { döndür "ondalık" }
-    eğer ad == "karakter" veya ad == "alt_metin" veya ad == "metin_birlestir" veya ad == "tam_metne" veya ad == "ondalik_metne" veya ad == "dosya_oku" veya ad == "arguman" { döndür "metin" }
+    eğer ad == "uzunluk" veya ad == "bayt_kodu" veya ad == "arguman_sayisi" veya ad == "metin_tam_sayiya" veya ad == "tama" veya ad == "yuvarla" veya ad == "rastgele" { döndür "tam" }
+    eğer ad == "metin_ondaliga" veya ad == "karekok" veya ad == "sin" veya ad == "cos" veya ad == "tavan" veya ad == "taban" veya ad == "ondaliga" veya ad == "tan" veya ad == "asin" veya ad == "acos" veya ad == "atan2" veya ad == "kuvvet" { döndür "ondalık" }
+    eğer ad == "karakter" veya ad == "alt_metin" veya ad == "metin_birlestir" veya ad == "tam_metne" veya ad == "ondalik_metne" veya ad == "dosya_oku" veya ad == "arguman" veya ad == "girdi_oku" { döndür "metin" }
     eğer ad == "bol" { döndür "dizi[metin]" }
     eğer ad == "dosya_bayt_oku" { döndür "dizi[tam]" }
-    eğer ad == "dosya_yaz" { döndür "mantık" }
+    eğer ad == "dosya_yaz" veya ad == "dosya_ekle" veya ad == "dosya_var_mi" { döndür "mantık" }
+    eğer ad == "cikis" { döndür "hiç" }
     değişken i = 0
     iken i < uzunluk(islevler) {
         eğer islevler[i].ad == ad { döndür islevler[i].donus_tipi }
@@ -355,6 +358,94 @@ işlev tipten_dizileri_topla(tip: metin, dizi_tipleri: dizi[metin]) -> dizi[meti
         dizi_tipleri = dizi_ekle_benzersiz(dizi_tipleri, ic)
     }
     döndür dizi_tipleri
+}
+
+// Boş dizi işareti: kaynakta düz yazılmaz ki derleyici kendi çıktısını bozmasın.
+işlev bos_isareti() -> metin {
+    döndür "@@" + "BOS" + "@@"
+}
+
+// --- v0.4 yardımcıları: tipli boş dizi, metin değiştirme, yapı alanları ---
+
+işlev parca_var_mi(s: metin, aranan: metin) -> mantık {
+    döndür uzunluk(bol(s, aranan)) > 1
+}
+
+işlev yer_degistir(s: metin, eski: metin, yeni: metin) -> metin {
+    değişken parcalar = bol(s, eski)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < uzunluk(parcalar) {
+        eğer i > 0 { sonuc = sonuc + yeni }
+        sonuc = sonuc + parcalar[i]
+        i = i + 1
+    }
+    döndür sonuc
+}
+
+// '[]' literali tipi bilinmeden bos_isareti() olarak üretilir; beklenen tip bilinince tipli yeni diziye çevrilir.
+işlev bos_coz(kod: metin, tip: metin) -> metin {
+    eğer parca_var_mi(kod, bos_isareti()) == yanlış { döndür kod }
+    eğer dizi_tipi_mi(tip) {
+        döndür yer_degistir(kod, bos_isareti(), dizi_c_adi(dizi_eleman_tipi(tip)) + "_yeni()")
+    }
+    döndür kod
+}
+
+işlev yapi_alanlari(yapilar: dizi[YapiBilgi], ad: metin) -> dizi[Alan] {
+    değişken bos: dizi[Alan] = []
+    değişken i = 0
+    iken i < uzunluk(yapilar) {
+        eğer yapilar[i].ad == ad { döndür yapilar[i].alanlar }
+        i = i + 1
+    }
+    döndür bos
+}
+
+işlev islev_param_tipleri(islevler: dizi[IslevBilgi], ad: metin) -> dizi[metin] {
+    değişken bos: dizi[metin] = []
+    değişken i = 0
+    iken i < uzunluk(islevler) {
+        eğer islevler[i].ad == ad { döndür islevler[i].param_tipleri }
+        i = i + 1
+    }
+    döndür bos
+}
+
+// Bir dizi tipi için C tanımı: başlık yapısı, yeni/ekle/dolu yardımcıları (+ bol / dosya_bayt_oku)
+işlev dizi_tipi_kodu(el_t: metin) -> metin {
+    değişken c_el = c_tipi(el_t)
+    değişken arr_t = dizi_c_adi(el_t)
+    değişken d = "struct " + arr_t + " { " + c_el + "* veri; int64_t uzunluk; int64_t kapasite; };\n"
+    d = d + "static " + arr_t + "* " + arr_t + "_yeni(void) {\n    return (" + arr_t + "*)calloc(1, sizeof(" + arr_t + "));\n}\n"
+    d = d + "static void " + arr_t + "_ekle(" + arr_t + "* d, " + c_el + " val) {\n"
+    d = d + "    if (d->uzunluk >= d->kapasite) {\n"
+    d = d + "        int64_t yeni = d->kapasite == 0 ? 4 : d->kapasite * 2;\n"
+    d = d + "        d->veri = (" + c_el + "*)realloc(d->veri, (size_t)yeni * sizeof(" + c_el + "));\n"
+    d = d + "        d->kapasite = yeni;\n"
+    d = d + "    }\n"
+    d = d + "    d->veri[d->uzunluk++] = val;\n}\n"
+    d = d + "static " + arr_t + "* " + arr_t + "_dolu(int64_t n, " + c_el + "* v) {\n"
+    d = d + "    " + arr_t + "* d = " + arr_t + "_yeni();\n"
+    d = d + "    for (int64_t i = 0; i < n; i++) " + arr_t + "_ekle(d, v[i]);\n    return d;\n}\n\n"
+    eğer el_t == "metin" {
+        d = d + "static kip_dizi_kip_metin* kip_rt_bol(const char* s, const char* ayrac) {\n"
+        d = d + "    kip_dizi_kip_metin* d = kip_dizi_kip_metin_yeni(); size_t alen = strlen(ayrac);\n"
+        d = d + "    if (alen == 0) { kip_dizi_kip_metin_ekle(d, s); return d; }\n"
+        d = d + "    const char* p = s;\n"
+        d = d + "    while (1) {\n"
+        d = d + "        const char* found = strstr(p, ayrac);\n"
+        d = d + "        if (!found) { size_t rem = strlen(p); char* part = (char*)malloc(rem + 1); memcpy(part, p, rem + 1); kip_dizi_kip_metin_ekle(d, part); break; }\n"
+        d = d + "        size_t len = (size_t)(found - p); char* part = (char*)malloc(len + 1); memcpy(part, p, len); part[len] = '\\0'; kip_dizi_kip_metin_ekle(d, part); p = found + alen;\n"
+        d = d + "    }\n    return d;\n}\n\n"
+    } değilse eğer el_t == "tam" {
+        d = d + "static kip_dizi_kip_tam* kip_rt_dosya_bayt_oku(const char* yol) {\n"
+        d = d + "    kip_dizi_kip_tam* d = kip_dizi_kip_tam_yeni(); FILE* f = fopen(yol, \"rb\"); if (!f) return d;\n"
+        d = d + "    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n"
+        d = d + "    if (sz > 0) { unsigned char* raw = (unsigned char*)malloc((size_t)sz); size_t rd = fread(raw, 1, (size_t)sz, f); for (size_t i = 0; i < rd; i++) kip_dizi_kip_tam_ekle(d, (int64_t)raw[i]); free(raw); }\n"
+        d = d + "    fclose(f); return d;\n}\n\n"
+    }
+    döndür d
 }
 
 // --- Tip Ayrıştırma ---
@@ -489,7 +580,7 @@ işlev sonek_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], islev
             eğer res.tip == "metin" {
                 res = IfadeSonuc { kod: "kip_rt_karakter(" + res.kod + ", " + idx.kod + ")", tip: "metin", konum: k }
             } değilse {
-                res = IfadeSonuc { kod: "(" + res.kod + ").veri[" + idx.kod + "]", tip: dizi_eleman_tipi(res.tip), konum: k }
+                res = IfadeSonuc { kod: "(" + res.kod + ")->veri[" + idx.kod + "]", tip: dizi_eleman_tipi(res.tip), konum: k }
             }
         } değilse {
             değişken alan_ad = tokenlar[k + 1].deger
@@ -526,16 +617,20 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
         // Boş dizi [] veya elemanlı dizi
         k = k + 1
         eğer tokenlar[k].tur == "RBRACKET" {
-            döndür IfadeSonuc { kod: "((kip_dizi_kip_tam){NULL, 0, 0})", tip: "dizi[tam]", konum: k + 1 }
+            döndür IfadeSonuc { kod: bos_isareti(), tip: "dizi[tam]", konum: k + 1 }
         }
         değişken ilk = ifade_uret(tokenlar, k, yapilar, islevler, adlar, tipler)
         k = ilk.konum
+        değişken el_listesi = bos_coz(ilk.kod, ilk.tip)
+        değişken el_sayisi = 1
         iken tokenlar[k].tur == "COMMA" {
             değişken diger = ifade_uret(tokenlar, k + 1, yapilar, islevler, adlar, tipler)
             k = diger.konum
+            el_listesi = el_listesi + ", " + bos_coz(diger.kod, ilk.tip)
+            el_sayisi = el_sayisi + 1
         }
         k = k + 1 // ']'
-        döndür IfadeSonuc { kod: "((" + dizi_c_adi(ilk.tip) + "){NULL, 0, 0})", tip: "dizi[" + ilk.tip + "]", konum: k }
+        döndür IfadeSonuc { kod: dizi_c_adi(ilk.tip) + "_dolu(" + tam_metne(el_sayisi) + ", (" + c_tipi(ilk.tip) + "[]){" + el_listesi + "})", tip: "dizi[" + ilk.tip + "]", konum: k }
     }
     eğer tok.tur == "IDENT" {
         değişken ad = tok.deger
@@ -544,6 +639,7 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
             k = k + 1
             değişken parcalar = ""
             değişken ilk_alan = doğru
+            değişken verilen: dizi[metin] = []
             iken tokenlar[k].tur != "RBRACE" ve tokenlar[k].tur != "EOF" {
                 değişken f_ad = tokenlar[k].deger
                 k = k + 2 // alan + ':'
@@ -551,10 +647,27 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
                 k = f_val.konum
                 eğer tokenlar[k].tur == "COMMA" { k = k + 1 }
                 eğer değil ilk_alan { parcalar = parcalar + ", " }
-                parcalar = parcalar + "." + mangle(f_ad) + " = " + f_val.kod
+                parcalar = parcalar + "." + mangle(f_ad) + " = " + bos_coz(f_val.kod, yapi_alan_tipi(yapilar, ad, f_ad))
+                ekle(verilen, f_ad)
                 ilk_alan = yanlış
             }
             k = k + 1 // '}'
+            değişken tum_alanlar = yapi_alanlari(yapilar, ad)
+            değişken ai = 0
+            iken ai < uzunluk(tum_alanlar) {
+                değişken var_mi = yanlış
+                değişken vi = 0
+                iken vi < uzunluk(verilen) {
+                    eğer verilen[vi] == tum_alanlar[ai].ad { var_mi = doğru }
+                    vi = vi + 1
+                }
+                eğer değil var_mi ve dizi_tipi_mi(tum_alanlar[ai].tip) {
+                    eğer değil ilk_alan { parcalar = parcalar + ", " }
+                    parcalar = parcalar + "." + mangle(tum_alanlar[ai].ad) + " = " + dizi_c_adi(dizi_eleman_tipi(tum_alanlar[ai].tip)) + "_yeni()"
+                    ilk_alan = yanlış
+                }
+                ai = ai + 1
+            }
             döndür IfadeSonuc { kod: "((" + mangle(ad) + "){ " + parcalar + " })", tip: ad, konum: k }
         }
         eğer tokenlar[k].tur == "LPAREN" {
@@ -577,7 +690,7 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
                 eğer arg_tipler[0] == "metin" {
                     döndür IfadeSonuc { kod: "((int64_t)strlen(" + arg_kodlar[0] + "))", tip: "tam", konum: k }
                 }
-                döndür IfadeSonuc { kod: "((" + arg_kodlar[0] + ").uzunluk)", tip: "tam", konum: k }
+                döndür IfadeSonuc { kod: "((" + arg_kodlar[0] + ")->uzunluk)", tip: "tam", konum: k }
             }
             eğer ad == "bayt_kodu" {
                 döndür IfadeSonuc { kod: "kip_rt_bayt_kodu(" + arg_kodlar[0] + ", " + arg_kodlar[1] + ")", tip: "tam", konum: k }
@@ -618,6 +731,39 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
             eğer ad == "taban" {
                 döndür IfadeSonuc { kod: "floor((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
             }
+            eğer ad == "tama" {
+                döndür IfadeSonuc { kod: "((int64_t)(" + arg_kodlar[0] + "))", tip: "tam", konum: k }
+            }
+            eğer ad == "ondaliga" {
+                döndür IfadeSonuc { kod: "((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "yuvarla" {
+                döndür IfadeSonuc { kod: "((int64_t)floor((double)(" + arg_kodlar[0] + ") + 0.5))", tip: "tam", konum: k }
+            }
+            eğer ad == "tan" veya ad == "asin" veya ad == "acos" {
+                döndür IfadeSonuc { kod: ad + "((double)(" + arg_kodlar[0] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "atan2" {
+                döndür IfadeSonuc { kod: "atan2((double)(" + arg_kodlar[0] + "), (double)(" + arg_kodlar[1] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "kuvvet" {
+                döndür IfadeSonuc { kod: "pow((double)(" + arg_kodlar[0] + "), (double)(" + arg_kodlar[1] + "))", tip: "ondalık", konum: k }
+            }
+            eğer ad == "dosya_ekle" {
+                döndür IfadeSonuc { kod: "kip_rt_dosya_ekle(" + arg_kodlar[0] + ", " + arg_kodlar[1] + ")", tip: "mantık", konum: k }
+            }
+            eğer ad == "dosya_var_mi" {
+                döndür IfadeSonuc { kod: "kip_rt_dosya_var_mi(" + arg_kodlar[0] + ")", tip: "mantık", konum: k }
+            }
+            eğer ad == "girdi_oku" {
+                döndür IfadeSonuc { kod: "kip_rt_girdi_oku()", tip: "metin", konum: k }
+            }
+            eğer ad == "cikis" {
+                döndür IfadeSonuc { kod: "exit((int)(" + arg_kodlar[0] + "))", tip: "hiç", konum: k }
+            }
+            eğer ad == "rastgele" {
+                döndür IfadeSonuc { kod: "kip_rt_rastgele(" + arg_kodlar[0] + ")", tip: "tam", konum: k }
+            }
             eğer ad == "bol" {
                 döndür IfadeSonuc { kod: "kip_rt_bol(" + arg_kodlar[0] + ", " + arg_kodlar[1] + ")", tip: "dizi[metin]", konum: k }
             }
@@ -638,9 +784,14 @@ işlev birincil_uret(tokenlar: dizi[Token], k: tam, yapilar: dizi[YapiBilgi], is
             }
             değişken args_str = ""
             değişken idx = 0
+            değişken p_tipleri = islev_param_tipleri(islevler, ad)
             iken idx < uzunluk(arg_kodlar) {
                 eğer idx > 0 { args_str = args_str + ", " }
-                args_str = args_str + arg_kodlar[idx]
+                eğer idx < uzunluk(p_tipleri) {
+                    args_str = args_str + bos_coz(arg_kodlar[idx], p_tipleri[idx])
+                } değilse {
+                    args_str = args_str + arg_kodlar[idx]
+                }
                 idx = idx + 1
             }
             döndür IfadeSonuc { kod: mangle(ad) + "(" + args_str + ")", tip: islev_donus_tipi(islevler, ad), konum: k }
@@ -688,7 +839,7 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
                     iken surdur {
                         değişken el = ifade_uret(tokenlar, k, yapilar, islevler, yerel_adlar, yerel_tipler)
                         eğer uzunluk(eleman_kodlari) == 0 { ilk_el_tip = el.tip }
-                        ekle(eleman_kodlari, el.kod)
+                        ekle(eleman_kodlari, bos_coz(el.kod, ilk_el_tip))
                         k = el.konum
                         eğer tokenlar[k].tur == "COMMA" { k = k + 1 }
                         değilse { surdur = yanlış }
@@ -700,10 +851,11 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
                 ekle(yerel_adlar, d_ad)
                 ekle(yerel_tipler, d_tip)
                 değişken c_d_tip = c_tipi(d_tip)
-                out = out + girinti + c_d_tip + " " + mangle(d_ad) + " = {NULL, 0, 0};\n"
+                değişken c_arr_adi = dizi_c_adi(dizi_eleman_tipi(d_tip))
+                out = out + girinti + c_d_tip + " " + mangle(d_ad) + " = " + c_arr_adi + "_yeni();\n"
                 değişken ei = 0
                 iken ei < uzunluk(eleman_kodlari) {
-                    out = out + girinti + c_d_tip + "_ekle(&" + mangle(d_ad) + ", " + eleman_kodlari[ei] + ");\n"
+                    out = out + girinti + c_arr_adi + "_ekle(" + mangle(d_ad) + ", " + eleman_kodlari[ei] + ");\n"
                     ei = ei + 1
                 }
             } değilse {
@@ -713,7 +865,7 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
                 dizi_tipleri = tipten_dizileri_topla(d_tip, dizi_tipleri)
                 ekle(yerel_adlar, d_ad)
                 ekle(yerel_tipler, d_tip)
-                out = out + girinti + c_tipi(d_tip) + " " + mangle(d_ad) + " = " + val.kod + ";\n"
+                out = out + girinti + c_tipi(d_tip) + " " + mangle(d_ad) + " = " + bos_coz(val.kod, d_tip) + ";\n"
             }
         } değilse eğer tok.tur == "EGER" {
             değişken cond = ifade_uret(tokenlar, k + 1, yapilar, islevler, yerel_adlar, yerel_tipler)
@@ -799,7 +951,7 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
             } değilse {
                 değişken val = ifade_uret(tokenlar, k, yapilar, islevler, yerel_adlar, yerel_tipler)
                 k = val.konum
-                out = out + girinti + "return " + val.kod + ";\n"
+                out = out + girinti + "return " + bos_coz(val.kod, degisken_tipi_bul(yerel_adlar, yerel_tipler, "@ret")) + ";\n"
             }
         } değilse eğer tok.tur == "IDENT" ve tok.deger == "yazdır" ve tokenlar[k + 1].tur == "LPAREN" {
             k = k + 2
@@ -839,14 +991,14 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
             değişken val = ifade_uret(tokenlar, k, yapilar, islevler, yerel_adlar, yerel_tipler)
             k = val.konum + 1 // ')'
             değişken c_arr = dizi_c_adi(dizi_eleman_tipi(arr.tip))
-            out = out + girinti + c_arr + "_ekle(&(" + arr.kod + "), " + val.kod + ");\n"
+            out = out + girinti + c_arr + "_ekle(" + arr.kod + ", " + bos_coz(val.kod, dizi_eleman_tipi(arr.tip)) + ");\n"
         } değilse {
             değişken lhs = ifade_uret(tokenlar, k, yapilar, islevler, yerel_adlar, yerel_tipler)
             k = lhs.konum
             eğer tokenlar[k].tur == "ASSIGN" {
                 değişken rhs = ifade_uret(tokenlar, k + 1, yapilar, islevler, yerel_adlar, yerel_tipler)
                 k = rhs.konum
-                out = out + girinti + lhs.kod + " = " + rhs.kod + ";\n"
+                out = out + girinti + lhs.kod + " = " + bos_coz(rhs.kod, lhs.tip) + ";\n"
             } değilse {
                 out = out + girinti + lhs.kod + ";\n"
             }
@@ -860,7 +1012,7 @@ işlev blok_uret(tokenlar: dizi[Token], k: tam, girinti: metin, yapilar: dizi[Ya
 // --- Ana Derleme Boru Hattı ---
 
 işlev runtime_yardimcilar_uret() -> metin {
-    değişken r = "#include <stdio.h>\n#include <stdlib.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#include <math.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif\n\n"
+    değişken r = "#include <stdio.h>\n#include <stdlib.h>\n#include <stdint.h>\n#include <stdbool.h>\n#include <string.h>\n#include <math.h>\n#include <time.h>\n#ifdef _WIN32\n#include <windows.h>\n#endif\n\n"
     r = r + "static int kip_argc = 0;\nstatic char** kip_argv = NULL;\n\n"
     r = r + "static int64_t kip_rt_bayt_kodu(const char* s, int64_t i) {\n    int64_t len = (int64_t)strlen(s);\n    if (i < 0 || i >= len) return -1;\n    return (int64_t)(unsigned char)s[i];\n}\n\n"
     r = r + "static const char* kip_rt_birlestir(const char* a, const char* b) {\n    size_t la = strlen(a), lb = strlen(b);\n    char* buf = (char*)malloc(la + lb + 1);\n    memcpy(buf, a, la); memcpy(buf + la, b, lb + 1);\n    return buf;\n}\n\n"
@@ -872,6 +1024,10 @@ işlev runtime_yardimcilar_uret() -> metin {
     r = r + "static const char* kip_rt_ondalik_metne(double x, int64_t basamak) {\n    if (basamak < 0) basamak = 0; if (basamak > 15) basamak = 15;\n    char* buf = (char*)malloc(64);\n    snprintf(buf, 64, \"%.*f\", (int)basamak, x);\n    return buf;\n}\n\n"
     r = r + "static const char* kip_rt_dosya_oku(const char* yol) {\n    FILE* f = fopen(yol, \"rb\");\n    if (!f) return \"\";\n    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n    if (sz < 0) { fclose(f); return \"\"; }\n    char* buf = (char*)malloc((size_t)sz + 1);\n    size_t rd = fread(buf, 1, (size_t)sz, f); buf[rd] = '\\0';\n    fclose(f); return buf;\n}\n\n"
     r = r + "static bool kip_rt_dosya_yaz(const char* yol, const char* icerik) {\n    FILE* f = fopen(yol, \"wb\");\n    if (!f) return false;\n    size_t n = strlen(icerik); size_t wr = fwrite(icerik, 1, n, f);\n    fclose(f); return wr == n;\n}\n\n"
+    r = r + "static bool kip_rt_dosya_ekle(const char* yol, const char* icerik) {\n    FILE* f = fopen(yol, \"ab\");\n    if (!f) return false;\n    size_t n = strlen(icerik); size_t wr = fwrite(icerik, 1, n, f);\n    fclose(f); return wr == n;\n}\n\n"
+    r = r + "static bool kip_rt_dosya_var_mi(const char* yol) {\n    FILE* f = fopen(yol, \"rb\");\n    if (!f) return false;\n    fclose(f); return true;\n}\n\n"
+    r = r + "static const char* kip_rt_girdi_oku(void) {\n    size_t cap = 128, len = 0;\n    char* buf = (char*)malloc(cap);\n    int c;\n    while ((c = fgetc(stdin)) != EOF && c != '\\n') {\n        if (c == '\\r') continue;\n        if (len + 1 >= cap) { cap *= 2; buf = (char*)realloc(buf, cap); }\n        buf[len++] = (char)c;\n    }\n    buf[len] = '\\0';\n    return buf;\n}\n\n"
+    r = r + "static int64_t kip_rt_rastgele(int64_t n) {\n    static int tohum = 0;\n    if (!tohum) { srand((unsigned)time(NULL)); tohum = 1; }\n    if (n <= 0) return 0;\n    return (int64_t)(((uint64_t)rand() * 32768u + (uint64_t)rand()) % (uint64_t)n);\n}\n\n"
     r = r + "static int64_t kip_rt_arguman_sayisi(void) { return (int64_t)kip_argc; }\n"
     r = r + "static const char* kip_rt_arguman(int64_t i) { if (i < 0 || i >= (int64_t)kip_argc) return \"\"; return kip_argv[i]; }\n\n"
     döndür r
@@ -882,6 +1038,9 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
     değişken yapilar: dizi[YapiBilgi] = []
     değişken islevler: dizi[IslevBilgi] = []
     değişken dizi_tipleri: dizi[metin] = []
+    değişken sabit_adlar: dizi[metin] = []
+    değişken sabit_tipler: dizi[metin] = []
+    değişken sabit_kod = ""
 
     // Geçiş 1: Tüm yapı ve işlev imzalarını topla
     değişken k = 0
@@ -902,15 +1061,28 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
             }
             k = k + 1 // '}'
             ekle(yapilar, YapiBilgi { ad: y_ad, alanlar: alanlar })
+        } değilse eğer tokenlar[k].tur == "SABIT" {
+            k = k + 1
+            değişken s_ad = tokenlar[k].deger
+            k = k + 2 // ad + ':'
+            değişken s_t = tip_oku(tokenlar, k)
+            k = s_t.konum + 1 // '='
+            değişken s_v = ifade_uret(tokenlar, k, yapilar, islevler, sabit_adlar, sabit_tipler)
+            k = s_v.konum
+            ekle(sabit_adlar, s_ad)
+            ekle(sabit_tipler, s_t.kod)
+            sabit_kod = sabit_kod + "static const " + c_tipi(s_t.kod) + " " + mangle(s_ad) + " = " + s_v.kod + ";\n"
         } değilse eğer tokenlar[k].tur == "ISLEV" {
             k = k + 1
             değişken fn_ad = tokenlar[k].deger
             k = k + 2 // ad + '('
+            değişken ptipler1: dizi[metin] = []
             iken tokenlar[k].tur != "RPAREN" ve tokenlar[k].tur != "EOF" {
                 k = k + 2 // param + ':'
                 değişken pt = tip_oku(tokenlar, k)
                 k = pt.konum
                 dizi_tipleri = tipten_dizileri_topla(pt.kod, dizi_tipleri)
+                ekle(ptipler1, pt.kod)
                 eğer tokenlar[k].tur == "COMMA" { k = k + 1 }
             }
             k = k + 1 // ')'
@@ -921,7 +1093,7 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
                 k = rt.konum
                 dizi_tipleri = tipten_dizileri_topla(d_tip, dizi_tipleri)
             }
-            ekle(islevler, IslevBilgi { ad: fn_ad, donus_tipi: d_tip })
+            ekle(islevler, IslevBilgi { ad: fn_ad, donus_tipi: d_tip, param_tipleri: ptipler1 })
             // Gövdeyi atla
             k = k + 1 // '{'
             değişken derinlik = 1
@@ -951,13 +1123,20 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
             değişken p_adlar: dizi[metin] = []
             değişken p_tipler: dizi[metin] = []
             değişken p_c = ""
+            değişken sci = 0
+            iken sci < uzunluk(sabit_adlar) {
+                ekle(p_adlar, sabit_adlar[sci])
+                ekle(p_tipler, sabit_tipler[sci])
+                sci = sci + 1
+            }
+            değişken ilk_param_idx = uzunluk(p_adlar)
             iken tokenlar[k].tur != "RPAREN" ve tokenlar[k].tur != "EOF" {
                 değişken pa = tokenlar[k].deger
                 k = k + 2
                 değişken pt = tip_oku(tokenlar, k)
                 k = pt.konum
                 eğer tokenlar[k].tur == "COMMA" { k = k + 1 }
-                eğer uzunluk(p_adlar) > 0 { p_c = p_c + ", " }
+                eğer uzunluk(p_adlar) > ilk_param_idx { p_c = p_c + ", " }
                 p_c = p_c + c_tipi(pt.kod) + " " + mangle(pa)
                 ekle(p_adlar, pa)
                 ekle(p_tipler, pt.kod)
@@ -970,6 +1149,8 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
                 k = rt.konum
             }
             eğer p_c == "" { p_c = "void" }
+            ekle(p_adlar, "@ret")
+            ekle(p_tipler, d_tip)
             değişken imza = c_tipi(d_tip) + " " + mangle(fn_ad) + "(" + p_c + ")"
             değişken ana_mi = fn_ad == "ana"
             eğer ana_mi {
@@ -992,44 +1173,17 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
         }
     }
 
-    // Dizi tipleri (önce temel tipler)
+    // Dizi tipleri: önce ileri bildirimler, yapılar, sonra dizi tanımları
+    değişken dizi_ileri = ""
     değişken dizi_kod = ""
     değişken di = 0
     iken di < uzunluk(dizi_tipleri) {
-        değişken el_t = dizi_tipleri[di]
-        eğer değil yapi_var_mi(yapilar, el_t) {
-            değişken c_el = c_tipi(el_t)
-            değişken arr_t = dizi_c_adi(el_t)
-            dizi_kod = dizi_kod + "typedef struct { " + c_el + "* veri; int64_t uzunluk; int64_t kapasite; } " + arr_t + ";\n"
-            dizi_kod = dizi_kod + "static void " + arr_t + "_ekle(" + arr_t + "* d, " + c_el + " val) {\n"
-            dizi_kod = dizi_kod + "    if (d->uzunluk >= d->kapasite) {\n"
-            dizi_kod = dizi_kod + "        int64_t yeni = d->kapasite == 0 ? 4 : d->kapasite * 2;\n"
-            dizi_kod = dizi_kod + "        d->veri = (" + c_el + "*)realloc(d->veri, (size_t)yeni * sizeof(" + c_el + "));\n"
-            dizi_kod = dizi_kod + "        d->kapasite = yeni;\n"
-            dizi_kod = dizi_kod + "    }\n"
-            dizi_kod = dizi_kod + "    d->veri[d->uzunluk++] = val;\n}\n\n"
-            eğer el_t == "metin" {
-                dizi_kod = dizi_kod + "static kip_dizi_kip_metin kip_rt_bol(const char* s, const char* ayrac) {\n"
-                dizi_kod = dizi_kod + "    kip_dizi_kip_metin d = {NULL, 0, 0}; size_t alen = strlen(ayrac);\n"
-                dizi_kod = dizi_kod + "    if (alen == 0) { kip_dizi_kip_metin_ekle(&d, s); return d; }\n"
-                dizi_kod = dizi_kod + "    const char* p = s;\n"
-                dizi_kod = dizi_kod + "    while (1) {\n"
-                dizi_kod = dizi_kod + "        const char* found = strstr(p, ayrac);\n"
-                dizi_kod = dizi_kod + "        if (!found) { size_t rem = strlen(p); char* part = (char*)malloc(rem + 1); memcpy(part, p, rem + 1); kip_dizi_kip_metin_ekle(&d, part); break; }\n"
-                dizi_kod = dizi_kod + "        size_t len = (size_t)(found - p); char* part = (char*)malloc(len + 1); memcpy(part, p, len); part[len] = '\\0'; kip_dizi_kip_metin_ekle(&d, part); p = found + alen;\n"
-                dizi_kod = dizi_kod + "    }\n    return d;\n}\n\n"
-            } değilse eğer el_t == "tam" {
-                dizi_kod = dizi_kod + "static kip_dizi_kip_tam kip_rt_dosya_bayt_oku(const char* yol) {\n"
-                dizi_kod = dizi_kod + "    kip_dizi_kip_tam d = {NULL, 0, 0}; FILE* f = fopen(yol, \"rb\"); if (!f) return d;\n"
-                dizi_kod = dizi_kod + "    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n"
-                dizi_kod = dizi_kod + "    if (sz > 0) { unsigned char* raw = (unsigned char*)malloc((size_t)sz); size_t rd = fread(raw, 1, (size_t)sz, f); for (size_t i = 0; i < rd; i++) kip_dizi_kip_tam_ekle(&d, (int64_t)raw[i]); free(raw); }\n"
-                dizi_kod = dizi_kod + "    fclose(f); return d;\n}\n\n"
-            }
-        }
+        dizi_ileri = dizi_ileri + "typedef struct " + dizi_c_adi(dizi_tipleri[di]) + " " + dizi_c_adi(dizi_tipleri[di]) + ";\n"
+        dizi_kod = dizi_kod + dizi_tipi_kodu(dizi_tipleri[di])
         di = di + 1
     }
 
-    // Yapı tanımları (her yapıdan hemen sonra gerekiyorsa dizi[Yapı] üret)
+    // Yapı tanımları
     değişken yapi_kod = ""
     değişken yi = 0
     iken yi < uzunluk(yapilar) {
@@ -1041,27 +1195,11 @@ işlev c_kodu_uret(kaynak: metin) -> metin {
             fi = fi + 1
         }
         yapi_kod = yapi_kod + "} " + mangle(y_ad) + ";\n\n"
-
-        değişken dj = 0
-        iken dj < uzunluk(dizi_tipleri) {
-            eğer dizi_tipleri[dj] == y_ad {
-                değişken c_el = c_tipi(y_ad)
-                değişken arr_t = dizi_c_adi(y_ad)
-                yapi_kod = yapi_kod + "typedef struct { " + c_el + "* veri; int64_t uzunluk; int64_t kapasite; } " + arr_t + ";\n"
-                yapi_kod = yapi_kod + "static void " + arr_t + "_ekle(" + arr_t + "* d, " + c_el + " val) {\n"
-                yapi_kod = yapi_kod + "    if (d->uzunluk >= d->kapasite) {\n"
-                yapi_kod = yapi_kod + "        int64_t yeni = d->kapasite == 0 ? 4 : d->kapasite * 2;\n"
-                yapi_kod = yapi_kod + "        d->veri = (" + c_el + "*)realloc(d->veri, (size_t)yeni * sizeof(" + c_el + "));\n"
-                yapi_kod = yapi_kod + "        d->kapasite = yeni;\n"
-                yapi_kod = yapi_kod + "    }\n"
-                yapi_kod = yapi_kod + "    d->veri[d->uzunluk++] = val;\n}\n\n"
-            }
-            dj = dj + 1
-        }
         yi = yi + 1
     }
 
-    döndür runtime_yardimcilar_uret() + dizi_kod + yapi_kod + ileri_bildirimler + "\n" + govdeler
+    değişken sonuc_kod = runtime_yardimcilar_uret() + dizi_ileri + "\n" + yapi_kod + dizi_kod + ileri_bildirimler + "\n" + sabit_kod + "\n" + govdeler
+    döndür yer_degistir(sonuc_kod, bos_isareti(), "kip_dizi_kip_tam_yeni()")
 }
 
 işlev yol_dizini(yol: metin) -> metin {

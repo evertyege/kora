@@ -41,3 +41,81 @@ işlev ebob(a: tam, b: tam) -> tam {
     }
     döndür x
 }
+
+// --- v0.4 eklemeleri ---
+
+sabit PI: ondalık = 3.14159265358979
+sabit E_SAYISI: ondalık = 2.71828182845905
+
+işlev mutlak_o(x: ondalık) -> ondalık {
+    eğer x < 0.0 {
+        döndür -x
+    }
+    döndür x
+}
+
+işlev en_buyuk_o(a: ondalık, b: ondalık) -> ondalık {
+    eğer a > b {
+        döndür a
+    }
+    döndür b
+}
+
+işlev en_kucuk_o(a: ondalık, b: ondalık) -> ondalık {
+    eğer a < b {
+        döndür a
+    }
+    döndür b
+}
+
+// x değerini [alt, ust] aralığına sıkıştırır
+işlev sinirla(x: ondalık, alt: ondalık, ust: ondalık) -> ondalık {
+    eğer x < alt {
+        döndür alt
+    }
+    eğer x > ust {
+        döndür ust
+    }
+    döndür x
+}
+
+işlev kare(x: ondalık) -> ondalık {
+    döndür x * x
+}
+
+işlev derece_radyan(derece: ondalık) -> ondalık {
+    döndür derece * PI / 180.0
+}
+
+işlev radyan_derece(radyan: ondalık) -> ondalık {
+    döndür radyan * 180.0 / PI
+}
+
+işlev okek(a: tam, b: tam) -> tam {
+    eğer (a == 0) veya (b == 0) {
+        döndür 0
+    }
+    döndür mutlak(a / ebob(a, b) * b)
+}
+
+işlev faktoriyel(n: tam) -> tam {
+    değişken sonuc = 1
+    için i = 2 .. n + 1 {
+        sonuc = sonuc * i
+    }
+    döndür sonuc
+}
+
+işlev asal_mi(n: tam) -> mantık {
+    eğer n < 2 {
+        döndür yanlış
+    }
+    değişken i = 2
+    iken i * i <= n {
+        eğer n % i == 0 {
+            döndür yanlış
+        }
+        i = i + 1
+    }
+    döndür doğru
+}

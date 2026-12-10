@@ -1,6 +1,6 @@
 """Recursive-descent parser and AST definitions for the Kip language."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Set, Tuple
 
 from .lexer import Token
@@ -17,6 +17,14 @@ class Program:
     imports: List[str]
     structs: List["StructDecl"]
     functions: List["FunctionDecl"]
+    consts: List["ConstDecl"] = field(default_factory=list)
+
+
+@dataclass
+class ConstDecl:
+    name: str
+    type_name: str
+    value: "Expr"
 
 
 @dataclass
@@ -180,10 +188,11 @@ BUILTIN_TYPES = {"tam", "ondalık", "metin", "mantık", "hiç"}
 
 
 class Parser:
-    def __init__(self, tokens: List[Token]) -> None:
+    def __init__(self, tokens: List[Token], known_structs: Optional[Set[str]] = None) -> None:
         self.tokens = tokens
         self.pos = 0
-        self.struct_names: Set[str] = set()
+        # İçe aktarılan dosyalarda tanımlı yapı adları da tip olarak geçerlidir
+        self.struct_names: Set[str] = set(known_structs or ())
 
     def _peek(self, offset: int = 0) -> Token:
         idx = self.pos + offset
@@ -211,6 +220,7 @@ class Parser:
         imports: List[str] = []
         structs: List[StructDecl] = []
         functions: List[FunctionDecl] = []
+        consts: List[ConstDecl] = []
         while self._peek().kind == "ICE_AKTAR":
             self._advance()
             path_tok = self._expect("STRING", "'içe_aktar' sonrası dosya yolu bekleniyordu")
@@ -220,9 +230,20 @@ class Parser:
                 decl = self._parse_struct()
                 self.struct_names.add(decl.name)
                 structs.append(decl)
+            elif self._peek().kind == "SABIT":
+                consts.append(self._parse_const())
             else:
                 functions.append(self._parse_function())
-        return Program(imports, structs, functions)
+        return Program(imports, structs, functions, consts)
+
+    def _parse_const(self) -> ConstDecl:
+        self._expect("SABIT", "'sabit' anahtar kelimesi bekleniyordu")
+        name = self._expect("IDENT", "Sabit adı bekleniyordu").value
+        self._expect("COLON", "Sabit adından sonra ':' ve tip bekleniyordu")
+        type_name = self._parse_type()
+        self._expect("ASSIGN", "'=' bekleniyordu")
+        value = self._parse_expr()
+        return ConstDecl(name, type_name, value)
 
     def _parse_type(self) -> str:
         tok = self._expect("IDENT", "Tip adı bekleniyordu (tam, ondalık, metin, mantık, hiç, dizi[T] veya yapı)")
@@ -487,5 +508,14 @@ class Parser:
         raise ParseError(f"Satır {tok.line}, sütun {tok.col}: İfade bekleniyordu (bulunan: '{tok.value or tok.kind}')")
 
 
-def parse_tokens(tokens: List[Token]) -> Program:
-    return Parser(tokens).parse()
+def parse_tokens(tokens: List[Token], known_structs: Optional[Set[str]] = None) -> Program:
+    return Parser(tokens, known_structs).parse()
+
+
+def scan_struct_names(tokens: List[Token]) -> Set[str]:
+    """Bir dosyanın token'larından 'yapı Ad' tanımlarını çıkarır (dosyalar arası tip adları için)."""
+    names: Set[str] = set()
+    for i, tok in enumerate(tokens[:-1]):
+        if tok.kind == "YAPI" and tokens[i + 1].kind == "IDENT":
+            names.add(tokens[i + 1].value)
+    return names

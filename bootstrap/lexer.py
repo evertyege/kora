@@ -8,6 +8,7 @@ KEYWORDS = {
     "işlev": "ISLEV",
     "yapı": "YAPI",
     "içe_aktar": "ICE_AKTAR",
+    "sabit": "SABIT",
     "değişken": "DEGISKEN",
     "eğer": "EGER",
     "değilse": "DEGILSE",

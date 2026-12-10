@@ -1,0 +1,9 @@
+// v0.4: Bu dosyadaki yapı ve sabitler, onu içe aktaran dosyalarda da kullanılabilir.
+yapı Nokta {
+    x: ondalık,
+    y: ondalık
+}
+
+sabit PI: ondalık = 3.14159265
+sabit ADI: metin = "Kora"
+sabit LIMIT: tam = 3

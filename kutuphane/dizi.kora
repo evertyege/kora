@@ -26,3 +26,110 @@ işlev dizi_icerir_mi(sayilar: dizi[tam], hedef: tam) -> mantık {
     }
     döndür yanlış
 }
+
+// --- v0.4 eklemeleri ---
+
+// Dizinin bağımsız bir kopyasını döndürür (diziler referans tipidir)
+işlev dizi_kopya(d: dizi[tam]) -> dizi[tam] {
+    değişken k: dizi[tam] = []
+    için i = 0 .. uzunluk(d) {
+        ekle(k, d[i])
+    }
+    döndür k
+}
+
+işlev dizi_ters(d: dizi[tam]) -> dizi[tam] {
+    değişken k: dizi[tam] = []
+    değişken i = uzunluk(d) - 1
+    iken i >= 0 {
+        ekle(k, d[i])
+        i = i - 1
+    }
+    döndür k
+}
+
+// Artan sıralı yeni dizi döndürür (birleştirmeli sıralama, kararlı)
+işlev dizi_sirala(d: dizi[tam]) -> dizi[tam] {
+    değişken n = uzunluk(d)
+    değişken a = dizi_kopya(d)
+    değişken b = dizi_kopya(d)
+    değişken genislik = 1
+    iken genislik < n {
+        değişken bas = 0
+        iken bas < n {
+            değişken orta = bas + genislik
+            eğer orta > n {
+                orta = n
+            }
+            değişken son = bas + 2 * genislik
+            eğer son > n {
+                son = n
+            }
+            değişken i = bas
+            değişken j = orta
+            değişken t = bas
+            iken (i < orta) ve (j < son) {
+                eğer a[i] <= a[j] {
+                    b[t] = a[i]
+                    i = i + 1
+                } değilse {
+                    b[t] = a[j]
+                    j = j + 1
+                }
+                t = t + 1
+            }
+            iken i < orta {
+                b[t] = a[i]
+                i = i + 1
+                t = t + 1
+            }
+            iken j < son {
+                b[t] = a[j]
+                j = j + 1
+                t = t + 1
+            }
+            bas = bas + 2 * genislik
+        }
+        için k = 0 .. n {
+            a[k] = b[k]
+        }
+        genislik = genislik * 2
+    }
+    döndür a
+}
+
+işlev dizi_birlestir(x: dizi[tam], y: dizi[tam]) -> dizi[tam] {
+    değişken k = dizi_kopya(x)
+    için i = 0 .. uzunluk(y) {
+        ekle(k, y[i])
+    }
+    döndür k
+}
+
+işlev ondalik_dizi_toplam(d: dizi[ondalık]) -> ondalık {
+    değişken t = 0.0
+    için i = 0 .. uzunluk(d) {
+        t = t + d[i]
+    }
+    döndür t
+}
+
+işlev ondalik_dizi_en_buyuk(d: dizi[ondalık]) -> ondalık {
+    değişken m = d[0]
+    için i = 1 .. uzunluk(d) {
+        eğer d[i] > m {
+            m = d[i]
+        }
+    }
+    döndür m
+}
+
+işlev ondalik_dizi_en_kucuk(d: dizi[ondalık]) -> ondalık {
+    değişken m = d[0]
+    için i = 1 .. uzunluk(d) {
+        eğer d[i] < m {
+            m = d[i]
+        }
+    }
+    döndür m
+}

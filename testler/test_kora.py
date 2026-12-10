@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from bootstrap.cli import build_executable, compile_source_to_c
+from bootstrap.codegen_c import CodeGenError
 from bootstrap.lexer import LexerError, tokenize
 from bootstrap.parser import ParseError, parse_tokens
 
@@ -161,6 +162,99 @@ işlev ana() -> tam {{
         c = compile_source_to_c("işlev ana() -> tam { döndür 0 }")
         self.assertIn("int main(", c)
 
+    # --- v0.4 ---
+
+    V04_BEKLENEN = [
+        "5 16",
+        "1 2",
+        "Kora 1 3",
+        "7 0",
+        "2 2 4",
+        "3 -3 3 3.5",
+        "3.1416 1024 3.14159",
+        "0.5463 1.5708 0.0",
+    ]
+
+    def test_v04_ozellikleri(self) -> None:
+        out = self._compile_file_and_run(ROOT / "ornekler" / "v04_ozellikleri.kora")
+        self.assertEqual(out.splitlines(), self.V04_BEKLENEN)
+
+    def test_diziler_referans_tipidir(self) -> None:
+        out = self._compile_and_run(
+            "işlev f(d: dizi[tam]) -> hiç { ekle(d, 1) }\n"
+            "işlev ana() -> tam {\n"
+            "    değişken a: dizi[tam] = []\n"
+            "    değişken b = a\n"
+            "    f(a)\n    f(b)\n"
+            "    yazdır(uzunluk(a), uzunluk(b))\n"
+            "    döndür 0\n}\n"
+        )
+        self.assertEqual(out, "2 2")
+
+    def test_yapi_alanindaki_bos_dizi_otomatik_baslar(self) -> None:
+        out = self._compile_and_run(
+            "yapı K { a: dizi[tam], ad: metin }\n"
+            "işlev ana() -> tam {\n"
+            "    değişken k = K { ad: \"x\" }\n"
+            "    ekle(k.a, 5)\n"
+            "    yazdır(uzunluk(k.a), k.a[0])\n"
+            "    döndür 0\n}\n"
+        )
+        self.assertEqual(out, "1 5")
+
+    def test_dosya_ekle_ve_var_mi(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            yol = (Path(tmpdir) / "o.txt").as_posix()
+            out = self._compile_and_run(
+                f'işlev ana() -> tam {{\n'
+                f'    yazdır(dosya_var_mi("{yol}"))\n'
+                f'    dosya_yaz("{yol}", "a\\n")\n'
+                f'    dosya_ekle("{yol}", "b\\n")\n'
+                f'    yazdır(dosya_var_mi("{yol}"), uzunluk(dosya_oku("{yol}")))\n'
+                f'    döndür 0\n}}\n'
+            )
+        self.assertEqual(out.splitlines(), ["yanlış", "doğru 4"])
+
+    def test_sabit_degistirilemez(self) -> None:
+        with self.assertRaises(CodeGenError):
+            self._compile_and_run("sabit A: tam = 1\nişlev ana() -> tam {\n    A = 2\n    döndür 0\n}\n")
+
+    def test_yerlesik_ad_kullanilamaz(self) -> None:
+        with self.assertRaises(CodeGenError):
+            compile_source_to_c("işlev sin(x: ondalık) -> ondalık { döndür x }\nişlev ana() -> tam { döndür 0 }\n")
+
+    def test_argüman_sayisi_kontrolu(self) -> None:
+        with self.assertRaises(CodeGenError):
+            compile_source_to_c("işlev f(a: tam) -> tam { döndür a }\nişlev ana() -> tam { yazdır(f(1, 2))\n döndür 0 }\n")
+
+    def test_hata_mesajinda_dosya_adi(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "kotu.kora").write_text("işlev f( {\n", encoding="utf-8")
+            (tmp / "ana.kora").write_text('içe_aktar "kotu.kora"\nişlev ana() -> tam { döndür 0 }\n', encoding="utf-8")
+            with self.assertRaises(ParseError) as ctx:
+                build_executable(tmp / "ana.kora", tmp / "x")
+            self.assertIn("kotu.kora", str(ctx.exception))
+
+    def test_standart_kutuphane_v04(self) -> None:
+        kut = (ROOT / "kutuphane").as_posix()
+        out = self._compile_and_run(
+            f'içe_aktar "{kut}/matematik.kora"\n'
+            f'içe_aktar "{kut}/metin.kora"\n'
+            f'içe_aktar "{kut}/dizi.kora"\n'
+            "işlev ana() -> tam {\n"
+            '    yazdır(okek(4, 6), faktoriyel(5), asal_mi(97), asal_mi(91))\n'
+            '    yazdır("[" + kirp("  a b \\n") + "]", baslar_mi("kora", "ko"), biter_mi("kora", "ra"))\n'
+            '    yazdır(degistir("a-b-c", "-", "+"), kucuk_harf("KoRa"), buyuk_harf("kOra"), tersle("abc"))\n'
+            "    değişken s = dizi_sirala([5, 2, 9, 1, 5, 0])\n"
+            "    yazdır(s[0], s[1], s[5], dizi_toplam(s))\n"
+            "    döndür 0\n}\n"
+        )
+        self.assertEqual(
+            out.splitlines(),
+            ["12 120 doğru yanlış", "[a b] doğru doğru", "a+b+c kora KORA cba", "0 1 9 22"],
+        )
+
     def test_self_hosting_fixpoint_modules_and_diagnostics(self) -> None:
         """Stage 1 (kora1) -> Stage 2 (kora2) -> Stage 3 (kora3) fixpoint, module compilation, and error reporting."""
         suffix = ".exe" if os.name == "nt" else ""
@@ -199,6 +293,16 @@ işlev ana() -> tam {{
                 run_mod.stdout.strip().splitlines(),
                 ["2^10 = 1024", "EBOB(48, 18) = 6", "İçerir mi: doğru", "*****"],
             )
+
+            # v0.4 özellik paritesi: kendi kendini derleyen kora2 de aynı çıktıyı üretmeli
+            v4_c = tmp / "v04.c"
+            v4_exe = tmp / f"v04{suffix}"
+            res_v4 = subprocess.run([str(kora2), str(ROOT / "ornekler" / "v04_ozellikleri.kora"), str(v4_c)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(res_v4.returncode, 0, msg=res_v4.stdout + res_v4.stderr)
+            cc_v4 = subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", str(v4_c), "-o", str(v4_exe), "-lm"], capture_output=True, text=True)
+            self.assertEqual(cc_v4.returncode, 0, msg=cc_v4.stderr)
+            run_v4 = subprocess.run([str(v4_exe)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(run_v4.stdout.splitlines(), self.V04_BEKLENEN)
 
             # Self-hosted kora2 compiles G-code & ASCII STL example with math + split + float formatting
             gc_c = tmp / "gcode.c"

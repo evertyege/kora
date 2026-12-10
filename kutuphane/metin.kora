@@ -28,3 +28,96 @@ işlev tekrarla(s: metin, adet: tam) -> metin {
     }
     döndür out
 }
+
+// --- v0.4 eklemeleri ---
+
+işlev bosluk_mu(b: tam) -> mantık {
+    döndür (b == 32) veya (b == 9) veya (b == 10) veya (b == 13)
+}
+
+// Baştaki ve sondaki boşlukları (boşluk, sekme, satır sonu) siler
+işlev kirp(s: metin) -> metin {
+    değişken bas = 0
+    değişken son = uzunluk(s)
+    iken (bas < son) ve bosluk_mu(bayt_kodu(s, bas)) {
+        bas = bas + 1
+    }
+    iken (son > bas) ve bosluk_mu(bayt_kodu(s, son - 1)) {
+        son = son - 1
+    }
+    döndür alt_metin(s, bas, son)
+}
+
+işlev baslar_mi(s: metin, onek: metin) -> mantık {
+    değişken m = uzunluk(onek)
+    eğer m > uzunluk(s) {
+        döndür yanlış
+    }
+    döndür alt_metin(s, 0, m) == onek
+}
+
+işlev biter_mi(s: metin, sonek: metin) -> mantık {
+    değişken n = uzunluk(s)
+    değişken m = uzunluk(sonek)
+    eğer m > n {
+        döndür yanlış
+    }
+    döndür alt_metin(s, n - m, n) == sonek
+}
+
+// Metin dizisini ayraçla birleştirir
+işlev birlestir(parcalar: dizi[metin], ayrac: metin) -> metin {
+    değişken sonuc = ""
+    için i = 0 .. uzunluk(parcalar) {
+        eğer i > 0 {
+            sonuc = sonuc + ayrac
+        }
+        sonuc = sonuc + parcalar[i]
+    }
+    döndür sonuc
+}
+
+// kaynak içindeki tüm 'eski' parçalarını 'yeni' ile değiştirir
+işlev degistir(kaynak: metin, eski: metin, yeni: metin) -> metin {
+    eğer uzunluk(eski) == 0 {
+        döndür kaynak
+    }
+    döndür birlestir(bol(kaynak, eski), yeni)
+}
+
+// Yalnızca ASCII harfler için (a-z / A-Z)
+işlev kucuk_harf(s: metin) -> metin {
+    değişken sonuc = ""
+    için i = 0 .. uzunluk(s) {
+        değişken b = bayt_kodu(s, i)
+        eğer (b >= 65) ve (b <= 90) {
+            sonuc = sonuc + karakter("abcdefghijklmnopqrstuvwxyz", b - 65)
+        } değilse {
+            sonuc = sonuc + karakter(s, i)
+        }
+    }
+    döndür sonuc
+}
+
+işlev buyuk_harf(s: metin) -> metin {
+    değişken sonuc = ""
+    için i = 0 .. uzunluk(s) {
+        değişken b = bayt_kodu(s, i)
+        eğer (b >= 97) ve (b <= 122) {
+            sonuc = sonuc + karakter("ABCDEFGHIJKLMNOPQRSTUVWXYZ", b - 97)
+        } değilse {
+            sonuc = sonuc + karakter(s, i)
+        }
+    }
+    döndür sonuc
+}
+
+işlev tersle(s: metin) -> metin {
+    değişken sonuc = ""
+    değişken i = uzunluk(s) - 1
+    iken i >= 0 {
+        sonuc = sonuc + karakter(s, i)
+        i = i - 1
+    }
+    döndür sonuc
+}

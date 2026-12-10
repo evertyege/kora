@@ -7,34 +7,59 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Set
 
 from .codegen_c import CodeGenError, generate_c
 from .lexer import LexerError, tokenize
-from .parser import ParseError, Program, parse_tokens
+from .parser import ParseError, Program, parse_tokens, scan_struct_names
 
 
 def load_program_with_imports(entry_path: Path) -> Program:
-    """Parse entry_path and recursively merge all imported .kora modules."""
-    visited = set()
-    all_structs = []
-    all_functions = []
+    """Parse entry_path and recursively merge all imported .kora modules.
 
-    def _visit(path: Path) -> None:
+    Önce tüm modüller taranıp yapı adları toplanır; böylece bir dosya, başka bir dosyada
+    tanımlı yapıları tip olarak kullanabilir. Hata mesajlarına dosya adı eklenir.
+    """
+    visited: Set[Path] = set()
+    order: list = []  # (path, tokens) — bağımlılıklar önce
+    all_struct_names: Set[str] = set()
+
+    def _scan(path: Path) -> None:
         resolved = path.resolve()
         if resolved in visited:
             return
         visited.add(resolved)
         if not resolved.exists():
             raise RuntimeError(f"İçe aktarılan dosya bulunamadı: '{path}'")
-        source = resolved.read_text(encoding="utf-8")
-        prog = parse_tokens(tokenize(source))
-        for imp in prog.imports:
-            _visit(resolved.parent / imp)
-        all_structs.extend(prog.structs)
-        all_functions.extend(prog.functions)
+        try:
+            tokens = tokenize(resolved.read_text(encoding="utf-8"))
+        except LexerError as exc:
+            raise LexerError(f"{resolved.name}: {exc}") from None
+        all_struct_names.update(scan_struct_names(tokens))
+        # içe aktarma yollarını belirlemek için baştaki 'içe_aktar "..."' satırlarına bak
+        i = 0
+        imports = []
+        while i + 1 < len(tokens) and tokens[i].kind == "ICE_AKTAR" and tokens[i + 1].kind == "STRING":
+            imports.append(tokens[i + 1].value)
+            i += 2
+        for imp in imports:
+            _scan(resolved.parent / imp)
+        order.append((resolved, tokens))
 
-    _visit(entry_path)
-    return Program([], all_structs, all_functions)
+    _scan(entry_path)
+
+    all_structs = []
+    all_functions = []
+    all_consts = []
+    for resolved, tokens in order:
+        try:
+            prog = parse_tokens(tokens, all_struct_names)
+        except ParseError as exc:
+            raise ParseError(f"{resolved.name}: {exc}") from None
+        all_structs.extend(prog.structs)
+        all_consts.extend(prog.consts)
+        all_functions.extend(prog.functions)
+    return Program([], all_structs, all_functions, all_consts)
 
 
 def compile_source_to_c(source: str) -> str:

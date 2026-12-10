@@ -59,11 +59,12 @@ python -m bootstrap.cli c-uret ornekler/merhaba.kora -o merhaba.c
 
 ## Dil Özellikleri / Language Features
 
-- **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi), `yapı` (struct)
-- **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `değişken`, `eğer`, `değilse`, `iken`, `için`, `kır`, `devam`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
-- **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`), `metin.kora` (`icerir_mi`, `tekrarla`) ve `dizi.kora` (`dizi_toplam`, `dizi_en_buyuk`, `dizi_icerir_mi`)
-- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `bol`, `tam_metne`, `metin_tam_sayiya`, `metin_ondaliga`, `ondalik_metne`, `karekok`, `sin`, `cos`, `tavan`, `taban`, `dosya_oku`, `dosya_bayt_oku`, `dosya_yaz`, `arguman_sayisi`, `arguman`
-- **Hata Raporlama:** Sözdizimi ve blok/parantez hatalarında Türkçe `Satır X, Sütun Y` konum bildirimi
+- **Tipler:** `tam` (`int64_t`), `ondalık` (`double`), `metin` (`const char*`), `mantık` (`bool`), `hiç` (`void`), `dizi[T]` (dinamik dizi, **referans tipi**), `yapı` (struct)
+- **Anahtar Kelimeler:** `işlev`, `yapı`, `içe_aktar`, `sabit`, `değişken`, `eğer`, `değilse`, `iken`, `için`, `kır`, `devam`, `döndür`, `doğru`, `yanlış`, `ve`, `veya`, `değil`
+- **Standart Kütüphane (`kutuphane/`):** `matematik.kora` (`mutlak`, `en_buyuk`, `en_kucuk`, `us`, `ebob`, `PI`, `E_SAYISI`, `sinirla`, `okek`, `faktoriyel`, `asal_mi`, …), `metin.kora` (`icerir_mi`, `tekrarla`, `kirp`, `birlestir`, `degistir`, `baslar_mi`, `biter_mi`, …) ve `dizi.kora` (`dizi_toplam`, `dizi_en_buyuk`, `dizi_icerir_mi`, `dizi_kopya`, `dizi_ters`, `dizi_sirala`, …)
+- **Yerleşikler:** `yazdır`, `ekle`, `uzunluk`, `bayt_kodu`, `karakter`, `alt_metin`, `metin_birlestir`, `bol`, `tam_metne`, `metin_tam_sayiya`, `metin_ondaliga`, `ondalik_metne`, `karekok`, `sin`, `cos`, `tavan`, `taban`, `dosya_oku`, `dosya_bayt_oku`, `dosya_yaz`, `dosya_ekle`, `dosya_var_mi`, `girdi_oku`, `arguman_sayisi`, `arguman`, `tama`, `ondaliga`, `yuvarla` (yarımlar yukarı), `tan`, `asin`, `acos`, `atan2`, `kuvvet`, `rastgele`, `cikis`
+- **Sabitler:** `sabit PI: ondalık = 3.14159` (global, değiştirilemez; modüllerden içe aktarılabilir)
+- **Hata Raporlama:** Sözdizimi ve blok/parantez hatalarında Türkçe `Satır X, Sütun Y` konum bildirimi; çok dosyalı projelerde hata mesajı dosya adını da gösterir (Python bootstrap)
 - **Tam UTF-8 Tanımlayıcılar:** `ç, ğ, ı, ö, ş, ü` içeren değişken ve işlev adları güvenli şekilde C99'a dönüştürülür
 
 ## Yol Haritası / Roadmap
@@ -73,6 +74,7 @@ python -m bootstrap.cli c-uret ornekler/merhaba.kora -o merhaba.c
 - [x] **Aşama 1 (Kip → Kora Self-Hosting):** Derleyicinin kendisinin `.kora` ile yazılması ([kora_derleyici.kora](derleyici/kora_derleyici.kora))
 - [x] **Aşama 2 (Fixpoint Doğrulaması):** `kora1` → `kora2` → `kora3` byte-by-byte C99 fixpoint testi (CI'da otomatik)
 - [x] **Aşama 3 (Modüller & Tanılama):** `içe_aktar` modül sistemi, `kutuphane/` standart kütüphanesi ve satır/sütun hata raporlaması
+- [x] **v0.4:** dosyalar arası `yapı`, referans dizileri, tipli `[]`, `sabit`, açık dönüşümler, yeni yerleşikler ve genişletilmiş standart kütüphane (bkz. [CHANGELOG.md](CHANGELOG.md))
 
 ## Testler / Tests
 

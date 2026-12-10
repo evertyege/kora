@@ -1,0 +1,59 @@
+// Kora v0.4 özellikleri: dosyalar arası yapı, sabit, referans diziler, tipli boş dizi,
+// açık dönüşümler ve yeni matematik yerleşikleri.
+içe_aktar "sekil_modulu.kora"
+
+yapı Kutu {
+    ad: metin,
+    noktalar: dizi[Nokta],
+    sayilar: dizi[tam]
+}
+
+işlev yeni_nokta(x: ondalık, y: ondalık) -> Nokta {
+    döndür Nokta { x: x, y: y }
+}
+
+// 'döndür []' dönüş tipine göre tiplenir
+işlev bos_nokta_listesi() -> dizi[Nokta] {
+    döndür []
+}
+
+// Diziler referans tipidir: fonksiyonun içindeki 'ekle' çağıranı etkiler
+işlev doldur(d: dizi[tam], n: tam) -> hiç {
+    için i = 0 .. n {
+        ekle(d, i * i)
+    }
+}
+
+işlev topla(d: dizi[ondalık]) -> ondalık {
+    değişken t = 0.0
+    için i = 0 .. uzunluk(d) {
+        t = t + d[i]
+    }
+    döndür t
+}
+
+işlev ana() -> tam {
+    değişken d: dizi[tam] = []
+    doldur(d, LIMIT + 2)
+    yazdır(uzunluk(d), d[4])
+
+    değişken l = bos_nokta_listesi()
+    ekle(l, yeni_nokta(1.0, 2.0))
+    yazdır(uzunluk(l), l[0].y)
+
+    değişken k = Kutu { ad: ADI }
+    ekle(k.sayilar, 7)
+    ekle(k.noktalar, yeni_nokta(3.0, 4.0))
+    yazdır(k.ad, uzunluk(k.sayilar), k.noktalar[0].x)
+
+    yazdır(topla([1.5, 2.5, 3.0]), topla([]))
+
+    değişken m: dizi[dizi[tam]] = [[1, 2], [3]]
+    ekle(m[1], 4)
+    yazdır(uzunluk(m), uzunluk(m[1]), m[1][1])
+
+    yazdır(tama(3.9), tama(-3.9), yuvarla(2.5), ondaliga(7) / 2.0)
+    yazdır(ondalik_metne(PI, 4), ondalik_metne(kuvvet(2.0, 10.0), 0), ondalik_metne(atan2(1.0, 1.0) * 4.0, 5))
+    yazdır(ondalik_metne(tan(0.5), 4), ondalik_metne(asin(1.0), 4), ondalik_metne(acos(1.0), 1))
+    döndür 0
+}
